@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://renpocket.vercel.app/beC4bR.lua"))()
+loadstring(game:HttpGet("https://renpocket.vercel.app/sCxY0M.lua"))()
