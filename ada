@@ -55,7 +55,8 @@ local __rvOk,__rvErr=xpcall(function(...)
  5.12 intro no longer turns black; download text follows the Roblox language; lists off by default; ring parts no fall; ;scare walk; ;forcethirdperson; Scan game anim
  5.13 Nora R6 reanimate button; intro loader and script now come from renersa/ad
  5.14 own R6 Reanim panel replaces the Nora button
- 5.18 smaller shiftlock crosshair; hold the shiftlock button 1s to drag it; RV logo behind its icon
+ 5.18 smaller shiftlock crosshair; hold the shiftlock button 1s to drag it
+ 5.19 RV logo behind the shiftlock button removed
  5.17 command bar mini button is on by default
  5.16 all Infinite Yield commands; force third person keeps zoom; catalog avatar preview; universal emotes
  5.15 shiftlock button and crosshair art (changeable); ;shiftlockbutton; ;backflip; 0 FPS close off by default; ;espproximity has Take and Ignore; Nora button is back
@@ -726,7 +727,7 @@ __rvT7_1.ContentProvider = game:GetService("ContentProvider")
 
 -- ===== CONFIG =====
 local CONFIG = {
-	VERSION = "5.18",
+	VERSION = "5.19",
 	KLIPY_PROXY = "", -- Worker address for GIF search (key stays on the server). Empty = CHAT_URL, then the built in key
 	CHAT_URL = "", -- your Cloudflare Worker (rv_chat_worker.js); Global messages are filtered there when set
 	VIDEO_SERVER = "", -- address of your rv_video_server.py, for mp4 links in chat
@@ -84338,14 +84339,7 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 		slGui.Parent = getGuiParent()
 		local slBtn = mk("ImageButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.6, 0), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = BG, BackgroundTransparency = 1, AutoButtonColor = false, Image = "" }, slGui)
 		corner(slBtn, 23)
-		-- layers: dark disc, current RV logo, then the shiftlock picture on top
-		local disc = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 1 }, slBtn)
-		corner(disc, 23)
-		local mine = ((getgenv and getgenv()) or _G).__rvLogo
-		local logo = mine and mk("ImageLabel", { BackgroundTransparency = 1, Image = mine }, disc) or imgOver(disc, 106917090788608, nil, 106917090788608)
-		logo.AnchorPoint, logo.Position, logo.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.92, 0.92)
-		logo.ZIndex, logo.ImageTransparency, logo.ScaleType = 2, 0.45, Enum.ScaleType.Fit
-		local art = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.82, 0.82), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 3 }, slBtn)
+		local art = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 3 }, slBtn)
 		local press = mk("UIScale", {}, slBtn)
 		local fallback = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "SL", Font = FONTK, TextSize = 14, TextColor3 = WHITE, ZIndex = 4 }, slBtn)
 		local cross = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, Visible = false }, slGui)
