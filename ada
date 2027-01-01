@@ -55,6 +55,7 @@ local __rvOk,__rvErr=xpcall(function(...)
  5.12 intro no longer turns black; download text follows the Roblox language; lists off by default; ring parts no fall; ;scare walk; ;forcethirdperson; Scan game anim
  5.13 Nora R6 reanimate button; intro loader and script now come from renersa/ad
  5.14 own R6 Reanim panel replaces the Nora button
+ 5.18 smaller shiftlock crosshair; hold the shiftlock button 1s to drag it; RV logo behind its icon
  5.17 command bar mini button is on by default
  5.16 all Infinite Yield commands; force third person keeps zoom; catalog avatar preview; universal emotes
  5.15 shiftlock button and crosshair art (changeable); ;shiftlockbutton; ;backflip; 0 FPS close off by default; ;espproximity has Take and Ignore; Nora button is back
@@ -725,7 +726,7 @@ __rvT7_1.ContentProvider = game:GetService("ContentProvider")
 
 -- ===== CONFIG =====
 local CONFIG = {
-	VERSION = "5.17",
+	VERSION = "5.18",
 	KLIPY_PROXY = "", -- Worker address for GIF search (key stays on the server). Empty = CHAT_URL, then the built in key
 	CHAT_URL = "", -- your Cloudflare Worker (rv_chat_worker.js); Global messages are filtered there when set
 	VIDEO_SERVER = "", -- address of your rv_video_server.py, for mp4 links in chat
@@ -931,7 +932,7 @@ local state = {
 	bgShine = false,
 	titleShine = true,
 	logoOld = false,
-	tpDist = 12, slOn = false, slBtnImg = "", slCrossImg = "", slCrossSize = 32,
+	tpDist = 12, slOn = false, slBtnImg = "", slCrossImg = "", slCrossPx = 16, slBtnX = -1, slBtnY = -1,
 	noFall = false,
 	invisOn = false,
 	ghostTr = 0.5,
@@ -997,7 +998,7 @@ local HttpService = game:GetService("HttpService")
 __rvT1_1.SAVE_FILE = "ucb20ce_" .. tostring(game:GetService("Players").LocalPlayer.UserId) .. ".json"
 __rvT1_1.OLD_FILE = "vcb20ce.json"
 local custom, favs = {}, {}
-local SAVE_KEYS = { "tpDist", "slBtnImg", "slCrossImg", "slCrossSize", "muteNotif", "muteSound", "gifFav", "chatNotes", "gifSound", "klipyId", "ppHop", "chatProf", "chatTr", "chatTrTo", "chatFilter", "chessLog", "chessAuto", "favTabs", "tabHist", "tabTime", "tabOrder", "rvTag", "showCC", "newsSeen", "fbSeen", "askOff", "outMig", "onlineNotif", "annSec", "annReply", "tagMine", "hudCX", "promoDay", "modSeen", "chatBlock", "chatBlockId", "chatMuteG", "chatSnd", "chatDmOff", "annrSeen", "hintT0", "flyMode", "ppIgnore", "autoPPMin", "ppEspHl", "liquid", "zeroClose", "zeroSec", "theme", "range", "volSfx", "volClick", "volMusic", "music", "intensity", "sound", "shake", "cinema", "banner", "feedOn", "blur", "random", "mode", "musicCustom", "musicId", "musicSaved", "ytKey", "audPl", "outAuto", "outA", "outB", "outThick", "outAnim", "bgCustom", "bgA", "bgB", "bgRot", "bgTrans", "fbLast", "uiScale", "uiX", "uiY", "lang", "scripts", "execIdx", "notes", "selected", "cat", "kills", "hud", "aura", "daytime", "dayDate", "clock12", "weather", "lastAnn", "autoExec", "watch", "joinNote", "lookHist", "lookSaved", "lookSeen", "scanSpeed", "scanInstant", "autoTr", "scanCrossN", "fov", "grav", "zoomFree", "hopSess", "perf", "afk", "hopMode", "hopMax", "hopLow", "hopRegion", "fullbright", "nofog", "ctp", "ctpMode", "shader", "shMode", "wpAuto", "wp", "fly", "flySpeed", "noclip", "moveOn", "walk", "jump", "infJump", "esp", "espName", "espDist", "espHp", "hudX", "hudY", "uiW", "uiH", "aiProv", "aiModel", "aiUsed", "aiLock", "aiDay", "themePack", "kbOpen", "kbQuick", "kbTest", "kbFly", "macroOn", "targetNotes", "quickItems", "bgImageId", "bgShine", "titleShine", "logoOld", "slOn", "noFall", "themeSet", "monoDone", "accFollow", "themeNote", "chOn", "chStyle", "chCustom", "chSize", "chX", "chY", "chColor", "curOn", "curStyle", "curCustom", "curSize", "curColor", "chPulse", "chSpin", "chRainbow", "curPulse", "curSpin", "curRainbow", "chKind", "chSaved", "curKind", "curSaved", "musicSpeed", "shine", "lastReqSeen", "ccatCustom", "ui" }
+local SAVE_KEYS = { "tpDist", "slBtnImg", "slCrossImg", "slCrossPx", "slBtnX", "slBtnY", "muteNotif", "muteSound", "gifFav", "chatNotes", "gifSound", "klipyId", "ppHop", "chatProf", "chatTr", "chatTrTo", "chatFilter", "chessLog", "chessAuto", "favTabs", "tabHist", "tabTime", "tabOrder", "rvTag", "showCC", "newsSeen", "fbSeen", "askOff", "outMig", "onlineNotif", "annSec", "annReply", "tagMine", "hudCX", "promoDay", "modSeen", "chatBlock", "chatBlockId", "chatMuteG", "chatSnd", "chatDmOff", "annrSeen", "hintT0", "flyMode", "ppIgnore", "autoPPMin", "ppEspHl", "liquid", "zeroClose", "zeroSec", "theme", "range", "volSfx", "volClick", "volMusic", "music", "intensity", "sound", "shake", "cinema", "banner", "feedOn", "blur", "random", "mode", "musicCustom", "musicId", "musicSaved", "ytKey", "audPl", "outAuto", "outA", "outB", "outThick", "outAnim", "bgCustom", "bgA", "bgB", "bgRot", "bgTrans", "fbLast", "uiScale", "uiX", "uiY", "lang", "scripts", "execIdx", "notes", "selected", "cat", "kills", "hud", "aura", "daytime", "dayDate", "clock12", "weather", "lastAnn", "autoExec", "watch", "joinNote", "lookHist", "lookSaved", "lookSeen", "scanSpeed", "scanInstant", "autoTr", "scanCrossN", "fov", "grav", "zoomFree", "hopSess", "perf", "afk", "hopMode", "hopMax", "hopLow", "hopRegion", "fullbright", "nofog", "ctp", "ctpMode", "shader", "shMode", "wpAuto", "wp", "fly", "flySpeed", "noclip", "moveOn", "walk", "jump", "infJump", "esp", "espName", "espDist", "espHp", "hudX", "hudY", "uiW", "uiH", "aiProv", "aiModel", "aiUsed", "aiLock", "aiDay", "themePack", "kbOpen", "kbQuick", "kbTest", "kbFly", "macroOn", "targetNotes", "quickItems", "bgImageId", "bgShine", "titleShine", "logoOld", "slOn", "noFall", "themeSet", "monoDone", "accFollow", "themeNote", "chOn", "chStyle", "chCustom", "chSize", "chX", "chY", "chColor", "curOn", "curStyle", "curCustom", "curSize", "curColor", "chPulse", "chSpin", "chRainbow", "curPulse", "curSpin", "curRainbow", "chKind", "chSaved", "curKind", "curSaved", "musicSpeed", "shine", "lastReqSeen", "ccatCustom", "ui" }
 for _, k in ipairs({ "holdGuard", "holdMode", "noFall", "langV", "commSeen", "chatBubble", "tpFx", "tpStyle", "aiCount", "wxLoc", "lastHistSeen", "espCustom", "espCol", "ckMulti", "hk", "peerNote", "tpAfter", "antiFling", "flingReturn", "ccatSaves", "ccatFav", "chatDev", "chatSeen", "chatNotif", "chatGSeen", "exPromoOff", "ccatT", "ccatLast", "ccatAuto", "flingPose", "espIcon", "espHl", "espTeam", "espTeamCol", "animSaved", "flingMode", "thirdPerson", "fpAsk", "geoShare", "cfgAuto", "cfgLast", "emotes", "vkKeys", "vkScale", "quickOn", "fbName", "showcase", "cmdPrefix", "cmdAlias", "presets", "wl", "bl", "wlMode", "antiKick", "akRejoin", "chatSpy", "instPP", "autoPP", "autoPPDist", "ppEsp", "ppEspDist", "antiSit", "renderOn", "renderDist", "invDist", "invClient", "invPct", "afkRender", "modWarn", "dodge", "spyAuto", "skyMode", "skyIds", "polish", "polishAmt", "polishStyle", "polishFuture", "fflList", "fflAuto", "phys", "physThr", "cdZero", "cdWait", "cdMin", "abRec", "abGap", "microFx", "secOpen", "mapScripts", "mapLight", "mapCap", "sbHit", "sbLoop", "sbAnti", "sbHl", "sbView", "sbReset", "sbKill", "sbRemote", "tkSpeed", "sbMethod", "noEquip", "batKey", "hudShift", "dashBg", "foreverCmds", "chalOff" }) do SAVE_KEYS[#SAVE_KEYS + 1] = k end
 local U -- (filled in later) used by saveCfg for account sync
 function __rvT1_1.cfgTable()
@@ -84337,8 +84338,17 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 		slGui.Parent = getGuiParent()
 		local slBtn = mk("ImageButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.6, 0), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = BG, BackgroundTransparency = 1, AutoButtonColor = false, Image = "" }, slGui)
 		corner(slBtn, 23)
-		local fallback = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "SL", Font = FONTK, TextSize = 14, TextColor3 = WHITE }, slBtn)
-		local cross = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, Visible = false }, slGui)
+		-- layers: dark disc, current RV logo, then the shiftlock picture on top
+		local disc = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 1 }, slBtn)
+		corner(disc, 23)
+		local mine = ((getgenv and getgenv()) or _G).__rvLogo
+		local logo = mine and mk("ImageLabel", { BackgroundTransparency = 1, Image = mine }, disc) or imgOver(disc, 106917090788608, nil, 106917090788608)
+		logo.AnchorPoint, logo.Position, logo.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.92, 0.92)
+		logo.ZIndex, logo.ImageTransparency, logo.ScaleType = 2, 0.45, Enum.ScaleType.Fit
+		local art = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.82, 0.82), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 3 }, slBtn)
+		local press = mk("UIScale", {}, slBtn)
+		local fallback = mk("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "SL", Font = FONTK, TextSize = 14, TextColor3 = WHITE, ZIndex = 4 }, slBtn)
+		local cross = mk("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Fit, Visible = false }, slGui)
 		local active, locked, curOff = false, false, 0
 
 		-- a web link is saved to a file once; asset ids are used directly
@@ -84370,7 +84380,7 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 
 		local function paint()
 			local custom = tostring(state.slBtnImg or "") ~= ""
-			slBtn.ImageColor3 = (active and not custom) and BLUE or WHITE
+			art.ImageColor3 = (active and not custom) and BLUE or WHITE
 			fallback.TextColor3 = active and BLUE or WHITE
 		end
 		local function hmn()
@@ -84393,11 +84403,16 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 		end
 		function U.slApply()
 			slBtn.Visible = state.slOn == true
+			local px, py = tonumber(state.slBtnX) or -1, tonumber(state.slBtnY) or -1
+			if px >= 0 and py >= 0 then
+				slBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+				slBtn.Position = UDim2.fromScale(math.clamp(px, 0.03, 0.97), math.clamp(py, 0.05, 0.95))
+			end
 			local own = tostring(state.slBtnImg or "")
-			picture(slBtn, own ~= "" and own or BTN_ART, function() fallback.Visible = false end)
-			local art = tostring(state.slCrossImg or "")
-			picture(cross, art ~= "" and art or CROSS_ART)
-			local sz = math.clamp(tonumber(state.slCrossSize) or 32, 8, 96)
+			picture(art, own ~= "" and own or BTN_ART, function() fallback.Visible = false end)
+			local crossArt = tostring(state.slCrossImg or "")
+			picture(cross, crossArt ~= "" and crossArt or CROSS_ART)
+			local sz = math.clamp(tonumber(state.slCrossPx) or 16, 4, 48)
 			cross.Size = UDim2.fromOffset(sz, sz)
 			paint()
 			saveSoon()
@@ -84426,7 +84441,62 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 				end
 			end)
 		end)
-		slBtn.MouseButton1Click:Connect(function() click() U.slToggle() end)
+		-- tap toggles; holding still for 1 second picks the button up so it can be moved
+		local hold = { tok = 0 }
+		local function isPress(input)
+			local t = input.UserInputType
+			return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
+		end
+		local function drop()
+			hold.tok = hold.tok + 1
+			hold.input = nil
+			press.Scale = 1
+			if hold.drag then
+				hold.drag = false
+				saveSoon()
+			end
+		end
+		slBtn.InputBegan:Connect(function(input)
+			if not isPress(input) then return end
+			drop()
+			hold.input, hold.from, hold.moved = input, Vector2.new(input.Position.X, input.Position.Y), false
+			local my = hold.tok
+			task.delay(1, function()
+				if hold.tok ~= my or not hold.input then return end
+				local size = slGui.AbsoluteSize
+				if size.X <= 0 or size.Y <= 0 then return end
+				local c = slBtn.AbsolutePosition + slBtn.AbsoluteSize / 2 - slGui.AbsolutePosition
+				hold.start = Vector2.new(c.X / size.X, c.Y / size.Y)
+				hold.drag, hold.moved = true, true
+				press.Scale = 1.18
+				click()
+			end)
+		end)
+		bind(UserInputService.InputChanged, function(input)
+			if not hold.input then return end
+			local t = input.UserInputType
+			if not (input == hold.input or (t == Enum.UserInputType.MouseMovement and hold.input.UserInputType == Enum.UserInputType.MouseButton1)) then return end
+			local d = Vector2.new(input.Position.X, input.Position.Y) - hold.from
+			if not hold.drag then
+				-- moved away before the second was up: not a hold
+				if d.Magnitude > 12 then hold.tok = hold.tok + 1 hold.moved = true end
+				return
+			end
+			local size = slGui.AbsoluteSize
+			state.slBtnX = math.clamp(hold.start.X + d.X / size.X, 0.03, 0.97)
+			state.slBtnY = math.clamp(hold.start.Y + d.Y / size.Y, 0.05, 0.95)
+			slBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+			slBtn.Position = UDim2.fromScale(state.slBtnX, state.slBtnY)
+		end)
+		bind(UserInputService.InputEnded, function(input)
+			local h = hold.input
+			if h and (input == h or (input.UserInputType == Enum.UserInputType.MouseButton1 and h.UserInputType == Enum.UserInputType.MouseButton1)) then drop() end
+		end)
+		slBtn.MouseButton1Click:Connect(function()
+			if hold.moved then hold.moved = false return end
+			click()
+			U.slToggle()
+		end)
 		bind(UserInputService.InputBegan, function(input, gp)
 			if gp or UserInputService:GetFocusedTextBox() then return end
 			if input.KeyCode == Enum.KeyCode.LeftShift and state.slOn then U.slToggle() end
@@ -106217,8 +106287,8 @@ debug|||Infinite Yield command
 			end
 			artRow(ord + 21, "Shiftlock button icon", "slBtnImg")
 			artRow(ord + 22, "Shiftlock crosshair", "slCrossImg")
-			sliderRow(p, ord + 23, "Shiftlock crosshair size", 8, 96, function() return tonumber(state.slCrossSize) or 32 end, function(v)
-				state.slCrossSize = math.floor(v) if U.slApply then U.slApply() end
+			sliderRow(p, ord + 23, "Shiftlock crosshair size", 4, 48, function() return tonumber(state.slCrossPx) or 16 end, function(v)
+				state.slCrossPx = math.floor(v) if U.slApply then U.slApply() end
 			end, function(v) return math.floor(v) .. "px" end, p)
 		end)
 	end
