@@ -55,6 +55,7 @@ local __rvOk,__rvErr=xpcall(function(...)
  5.12 intro no longer turns black; download text follows the Roblox language; lists off by default; ring parts no fall; ;scare walk; ;forcethirdperson; Scan game anim
  5.13 Nora R6 reanimate button; intro loader and script now come from renersa/ad
  5.14 own R6 Reanim panel replaces the Nora button
+ 5.17 command bar mini button is on by default
  5.16 all Infinite Yield commands; force third person keeps zoom; catalog avatar preview; universal emotes
  5.15 shiftlock button and crosshair art (changeable); ;shiftlockbutton; ;backflip; 0 FPS close off by default; ;espproximity has Take and Ignore; Nora button is back
  5.04 stronger mouse unlock and third person; player list for tp; fixed commands; live 3D profile
@@ -724,7 +725,7 @@ __rvT7_1.ContentProvider = game:GetService("ContentProvider")
 
 -- ===== CONFIG =====
 local CONFIG = {
-	VERSION = "5.16",
+	VERSION = "5.17",
 	KLIPY_PROXY = "", -- Worker address for GIF search (key stays on the server). Empty = CHAT_URL, then the built in key
 	CHAT_URL = "", -- your Cloudflare Worker (rv_chat_worker.js); Global messages are filtered there when set
 	VIDEO_SERVER = "", -- address of your rv_video_server.py, for mp4 links in chat
@@ -84580,7 +84581,13 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 		}
 		local ACT_BY = {}
 		for _, a in ipairs(ACTS) do ACT_BY[a.id] = a end
-		local function hkOf(id) HK[id] = HK[id] or {} return HK[id] end
+		local function hkOf(id)
+			local h = HK[id] or {}
+			HK[id] = h
+			-- the command bar button shows by default; turning it off is saved as false
+			if id == "CMD" and h.mini == nil then h.mini = true end
+			return h
+		end
 		local KEYSYM = { Semicolon = ";", Comma = ",", Period = ".", Slash = "/", BackSlash = "\\", Quote = "'", Minus = "-", Equals = "=", LeftBracket = "[", RightBracket = "]", Backquote = "`", Space = "Space" }
 		local function keyShow(k) if type(k) ~= "string" then return k end return KEYSYM[k] or k end
 		U.keyShow = keyShow
