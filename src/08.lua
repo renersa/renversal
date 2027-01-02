@@ -1,3 +1,201 @@
+			local sc2 = mk("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, pg)
+			mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sc2)
+			local ord = 0
+			local X = { stealth = true }
+			local function say(t) if U.note then U.note(t) end end
+			local function myP()
+				local c = player.Character
+				local h = c and c:FindFirstChildOfClass("Humanoid")
+				return c, h, h and h.RootPart
+			end
+			local function row(title, desc, boxText, boxPh)
+				ord += 1
+				local f = mk("Frame", { Size = UDim2.new(1, -6, 0, boxText and 68 or 54), BackgroundColor3 = SURF, LayoutOrder = ord }, sc2)
+				corner(f, 10)
+				lab(f, title, 12, Enum.Font.GothamBlack, TXT, UDim2.fromOffset(10, 6), UDim2.new(1, -96, 0, 16))
+				local d = lab(f, desc, 9, Enum.Font.GothamMedium, DIM, UDim2.fromOffset(10, 24), UDim2.new(1, -96, 0, 36))
+				d.TextWrapped = true d.TextYAlignment = Enum.TextYAlignment.Top
+				local tg = mk("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(74, 26), BackgroundColor3 = SURF2, Text = "OFF", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = TXT, AutoButtonColor = false }, f)
+				corner(tg, 8)
+				local box
+				if boxText then
+					box = mk("TextBox", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 38), Size = UDim2.fromOffset(74, 24), BackgroundColor3 = SURF2, Text = boxText, PlaceholderText = boxPh or "", PlaceholderColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = TXT, ClearTextOnFocus = false }, f)
+					corner(box, 8)
+				end
+				local function paint(on)
+					tg.Text = on and "ON" or "OFF"
+					tg.BackgroundColor3, tg.TextColor3 = on and TXT or SURF2, on and INK or TXT
+				end
+				return tg, box, paint, f
+			end
+			local function num(box, lo, hi, dflt)
+				local v = tonumber(box and box.Text) or dflt
+				return math.clamp(v, lo, hi)
+			end
+
+			-- ===== Stealth =====
+			do
+				local tg, _, paint = row("Stealth mode", "Conservative limits to lower anti-cheat risk (smaller values, short bursts, auto-off on kick / teleport). Recommended ON.")
+				paint(true)
+				tg.MouseButton1Click:Connect(function() click() X.stealth = not X.stealth paint(X.stealth) end)
+			end
+
+			-- ===== Freecam =====
+			do
+				local tg, box, paint, f = row("Freecam", "Free camera: joystick / WASD to fly, drag to look, E / Q (or buttons) up / down. Your character stays put. Local only.", "30", "speed")
+				local FC = { on = false, up = 0, yaw = 0, pitch = 0 }
+				local saved, conns = {}, {}
+				local function stopFC()
+					if not FC.on then return end
+					FC.on = false
+					pcall(function() RunService:UnbindFromRenderStep("rvFreecam") end)
+					for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+					conns = {}
+					local cam = workspace.CurrentCamera
+					local c, h = myP()
+					if h then
+						pcall(function() h.WalkSpeed = saved.ws or 16 h.JumpPower = saved.jp or 50 h.JumpHeight = saved.jh or 7.2 end)
+						if cam then cam.CameraSubject = h end
+					end
+					if cam then cam.CameraType = Enum.CameraType.Custom end
+					paint(false)
+				end
+				local function startFC()
+					local cam = workspace.CurrentCamera
+					local c, h = myP()
+					if FC.on or not cam then return end
+					FC.on = true
+					local ex, ey = cam.CFrame:ToEulerAnglesYXZ()
+					FC.pitch, FC.yaw, FC.pos = ex, ey, cam.CFrame.Position
+					if h then saved.ws, saved.jp, saved.jh = h.WalkSpeed, h.JumpPower, h.JumpHeight h.WalkSpeed = 0 h.JumpPower = 0 h.JumpHeight = 0 end
+					cam.CameraType = Enum.CameraType.Scriptable
+					conns[#conns + 1] = UserInputService.InputChanged:Connect(function(input, gp)
+						local look
+						if input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+							look = Vector2.new(input.Delta.X, input.Delta.Y)
+						elseif input.UserInputType == Enum.UserInputType.Touch and not gp and input.Position.X > cam.ViewportSize.X * 0.4 then
+							look = Vector2.new(input.Delta.X, input.Delta.Y)
+						end
+						if look then
+							FC.yaw -= look.X * 0.005
+							FC.pitch = math.clamp(FC.pitch - look.Y * 0.005, -1.5, 1.5)
+						end
+					end)
+					conns[#conns + 1] = UserInputService.InputBegan:Connect(function(input, gp)
+						if gp then return end
+						if input.KeyCode == Enum.KeyCode.E then FC.up = 1 elseif input.KeyCode == Enum.KeyCode.Q then FC.up = -1 end
+					end)
+					conns[#conns + 1] = UserInputService.InputEnded:Connect(function(input)
+						if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.Q then FC.up = 0 end
+					end)
+					RunService:BindToRenderStep("rvFreecam", Enum.RenderPriority.Camera.Value + 1, function(dt)
+						local c2, h2 = myP()
+						local cam2 = workspace.CurrentCamera
+						if not cam2 then return end
+						cam2.CameraType = Enum.CameraType.Scriptable
+						local rot = CFrame.fromEulerAnglesYXZ(FC.pitch, FC.yaw, 0)
+						local md = h2 and h2.MoveDirection or Vector3.zero
+						local sp = num(box, 2, 400, 30) * (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and 3 or 1)
+						FC.pos += (md * sp + Vector3.new(0, FC.up * sp, 0)) * dt
+						cam2.CFrame = CFrame.new(FC.pos) * rot
+						if h2 then h2.WalkSpeed = 0 end
+					end)
+					paint(true)
+				end
+				-- up / down buttons (mobile)
+				for i, d in ipairs({ { "UP", 1 }, { "DN", -1 } }) do
+					local b = mk("TextButton", { Position = UDim2.fromOffset(10 + (i - 1) * 44, 40), Size = UDim2.fromOffset(40, 22), BackgroundColor3 = SURF2, Text = d[1], Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = TXT, AutoButtonColor = false }, f)
+					corner(b, 7)
+					b.MouseButton1Down:Connect(function() FC.up = d[2] end)
+					b.MouseButton1Up:Connect(function() FC.up = 0 end)
+					b.MouseLeave:Connect(function() if FC.up == d[2] then FC.up = 0 end end)
+				end
+				tg.MouseButton1Click:Connect(function() click() if FC.on then stopFC() else startFC() end end)
+				bind(player.CharacterAdded, function() if FC.on then task.delay(0.5, function() local c, h = myP() if h and FC.on then saved.ws, saved.jp, saved.jh = 16, 50, 7.2 end end) end end)
+				U.freecamStop = stopFC
+			end
+
+			-- ===== Hitbox expander (local: only visual on our side, the server doesn't change) =====
+			do
+				local tg, box, paint = row("Hitbox expander", "Enlarges other players' root part on YOUR screen only (helps with client-side hit checks). Teammates skipped. Stealth caps size at 12.", "6", "size")
+				local on = false
+				local orig = setmetatable({}, { __mode = "k" })
+				local function restore()
+					for r, o in pairs(orig) do
+						if r.Parent then pcall(function() r.Size, r.Transparency, r.CanCollide = o[1], o[2], o[3] end) end
+					end
+					orig = setmetatable({}, { __mode = "k" })
+				end
+				tg.MouseButton1Click:Connect(function()
+					click()
+					on = not on
+					paint(on)
+					if not on then restore() end
+				end)
+				task.spawn(function()
+					while alive() do
+						task.wait(0.35)
+						if on then
+							local s = num(box, 2, X.stealth and 12 or 40, 6)
+							for _, pl in ipairs(Players:GetPlayers()) do
+								if pl ~= player and not (pl.Team ~= nil and pl.Team == player.Team) then
+									local r = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+									if r then
+										if not orig[r] then orig[r] = { r.Size, r.Transparency, r.CanCollide } end
+										r.Size = Vector3.new(s, s, s)
+										r.Transparency = 0.8
+										r.CanCollide = false
+									end
+								end
+							end
+						end
+					end
+					restore()
+				end)
+			end
+
+			-- ===== Anti-void =====
+			do
+				local tg, _, paint = row("Anti-void", "If you fall toward the void, you are put back on your last safe ground instantly. Ignored while flying / being moved by other features.")
+				local on = false
+				local safe, lastSafeT, cool = nil, 0, 0
+				tg.MouseButton1Click:Connect(function() click() on = not on paint(on) if not on then safe = nil end end)
+				bind(RunService.Heartbeat, function()
+					if not on then return end
+					local c, h, r = myP()
+					if not (h and r) or h.Health <= 0 then return end
+					local now = os.clock()
+					local pos, vy = r.Position, r.AssemblyLinearVelocity.Y
+					local void = workspace.FallenPartsDestroyHeight
+					local busy = state.fly or (U.busyUntil or 0) > now or (U.invisOn and U.invisOn())
+					if h.FloorMaterial ~= Enum.Material.Air and pos.Y > void + 150 and now - lastSafeT > 0.3 and vy > -5 then
+						safe, lastSafeT = r.CFrame, now
+					end
+					if busy or not safe or now < cool then return end
+					local falling = pos.Y < void + 120 or (vy < -80 and not workspace:Raycast(pos, Vector3.new(0, -600, 0)))
+					if falling then
+						cool = now + (X.stealth and 3 or 1)
+						r.AssemblyLinearVelocity = Vector3.zero
+						r.AssemblyAngularVelocity = Vector3.zero
+						r.CFrame = safe + Vector3.new(0, 3, 0)
+						if U.note then U.note("Anti-void: returned to safe ground") end
+					end
+				end)
+			end
+
+			-- ===== Fake lag (throttle our position updates: others see us stuttering) =====
+			do
+				local tg, box, paint = row("Fake lag", "Your movement reaches other players in delayed bursts (they see you stutter / teleport). Needs NetworkClient support. Stealth caps lag at 600 ms.", "300", "ms")
+				local on = false
+				local ok = NS and pcall(function() return NS.SetOutgoingKBPSLimit end) and NS.SetOutgoingKBPSLimit ~= nil
+				local function limit(k) pcall(function() NS:SetOutgoingKBPSLimit(k) end) end
+				tg.MouseButton1Click:Connect(function()
+					click()
+					if not ok then say("Fake lag not supported by this executor / client") return end
+					on = not on
+					paint(on)
+					if not on then limit(100000) end
+				end)
 				task.spawn(function()
 					while alive() do
 						if on then
@@ -563,7 +761,7 @@
 		-- ---------- Chat: akun (username + password), global chat, private chat + reply (Firebase Realtime DB) ----------
 		do
 			U.stage()
-			local pg = tPages["Chat"]
+			local pg = Instance.new("Frame") -- never parented: announcements only, no chat UI
 			if pg then
 				local C3n = Color3.fromRGB
 				local CYAN = C3n(70, 225, 255)
@@ -2489,7 +2687,7 @@
 						restack()
 						task.delay(kind == "ann" and 12 or 6, function() if not editing then close() end end)
 					end
-					U.chatToast = chatToast
+					U.chatToast = function(kind, ...) if kind == "ann" then return chatToast(kind, ...) end end
 					U.chatSeenAll = function()
 						if CH.mode == "global" then CH.gNew = 0 end
 						if U.chatBadge then pcall(U.chatBadge, badgeCount()) end
@@ -3515,9 +3713,8 @@ end)()
 					end
 				end
 				layout()
-				U.chatPage = pg
-				pcall(function() if tPills["Chat"] then tPills["Chat"].Visible = false end end)
-			end
+				U.chatPage = nil
+							end
 		end
 
 		-- ---------- Weld: aksi lewat PhysicsRepRootPart (port "urban1's universal GUI"; bug invisible diperbaiki) ----------
@@ -6985,212 +7182,3 @@ end)()
 							cf = old.Rotation + old.Position
 							fv = old.Position - AA.saved.Position
 						elseif mode == "Flick" then
-							if os.clock() - AA.flickT > 0.12 then AA.flickT = os.clock() AA.flickYaw = math.random(0, 360) AA.off = Vector3.new(rnd(r * 0.8), 0, rnd(r * 0.8)) end
-							cf = (cf + AA.off) * CFrame.Angles(0, math.rad(AA.flickYaw + math.random(-25, 25)), math.rad(math.random(-70, 70)))
-							fv = AA.off
-						else
-							cf = cf + Vector3.new(rnd(r), 0, rnd(r))
-							cf = cf * CFrame.Angles(0, math.rad(math.random(0, 360)), 0)
-						end
-						AA.lastFake = cf
-						pcall(function()
-							root.CFrame = cf
-							if X.aaVel and mode ~= "Spin" and mode ~= "Flip" then
-								local m = math.clamp(r * 8, 60, 400)
-								root.AssemblyLinearVelocity = Vector3.new(rnd(m), rnd(m * 0.3), rnd(m)) + fv * 6
-								root.AssemblyAngularVelocity = Vector3.new(rnd(80), rnd(80), rnd(80))
-							end
-						end)
-						if X.aaGhost then
-							pcall(function()
-								local g = AA.ghost
-								if not g or not g.Parent then
-									g = tagged("Part")
-									g.Name = "rvGhost"
-									g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
-									g.Material = Enum.Material.Neon
-									g.Color = Color3.fromRGB(255, 70, 70)
-									g.Transparency = 0.55
-									g.Size = Vector3.new(2.4, 5.2, 1.4)
-									g.Parent = workspace
-									AA.ghost = g
-								end
-								g.CFrame = cf
-							end)
-						end
-					end
-					local function aaRestore()
-						if AA.applied then
-							AA.applied = false
-							local _, _, root = H.me()
-							if root and AA.saved then
-								pcall(function()
-									root.CFrame = AA.saved
-									root.AssemblyLinearVelocity = AA.savedV
-									root.AssemblyAngularVelocity = AA.savedW
-								end)
-							end
-						end
-					end
-					-- send the fake position at the end of the frame (before replication), restore it at the start of the next frame
-					bind(RunService.Heartbeat, __rvT4_4.aaStep)
-					pcall(function() bind(RunService.PostSimulation, __rvT4_4.aaStep) end)
-					bind(RunService.Stepped, aaRestore)
-					bind(RunService.RenderStepped, aaRestore)
-					pcall(function()
-						RunService:BindToRenderStep("rvAA", Enum.RenderPriority.First.Value, aaRestore)
-					end)
-					-- ---------- KILL FEED + HIT TRACKER ----------
-					H.header(sc, 116, "KILL FEED / HIT TRACKER")
-					H.chips(sc, 117, { { "Off", "Off" }, { "Mine", "Mine only" }, { "All", "Everyone" } }, function() return X.feed end, function(v) X.feed = v end)
-					H.toggle(sc, 118, "Hit tracker: highlight + tracer to who damaged me (3s)", true, function(v) X.hit = v end)
-					H.toggle(sc, 119, "Spectate my killer after I die", false, function(v) X.spec = v end)
-					local feedBox = mk("Frame", { Position = UDim2.fromOffset(12, 110), Size = UDim2.fromOffset(260, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 5 }, cg)
-					mk("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Top }, feedBox)
-					local fN = 0
-					local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
-					local function pushFeed(html, col)
-						fN += 1
-						local l = mk("TextLabel", { Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = C3n(10, 12, 20), BackgroundTransparency = 0.35, Text = html, RichText = true, Font = FONTB, TextSize = 12, TextColor3 = col or WHITE, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = fN, ZIndex = 5 }, feedBox)
-						corner(l, 6)
-						mk("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, l)
-						local kids = {}
-						for _, c in ipairs(feedBox:GetChildren()) do if c:IsA("TextLabel") then kids[#kids + 1] = c end end
-						if #kids > 6 then kids[1]:Destroy() end
-						task.delay(7, function()
-							if l.Parent then
-								TweenService:Create(l, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-								task.delay(0.55, function() pcall(function() l:Destroy() end) end)
-							end
-						end)
-					end
-					-- tracer + highlight on the attacker (3 seconds)
-					local tracers = {}
-					function __rvT4_4.flashAttacker(by, dmg, guess)
-						if not (X.hit and by and by.Character) then return end
-						local rec = tracers[by]
-						if rec then rec.exp = os.clock() + 3 return end
-						local hl = Instance.new("Highlight")
-						hl.FillColor, hl.OutlineColor = C3n(255, 60, 60), C3n(255, 255, 255)
-						hl.FillTransparency, hl.DepthMode = 0.55, Enum.HighlightDepthMode.AlwaysOnTop
-						pcall(function() hl.Parent = by.Character end)
-						local ln = mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C3n(255, 70, 70), BorderSizePixel = 0, Size = UDim2.fromOffset(0, 2), ZIndex = 4 }, cg)
-						local nm = mk("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, Text = by.DisplayName, Font = FONTB, TextSize = 11, TextColor3 = C3n(255, 120, 120), ZIndex = 4 }, cg)
-						tracers[by] = { exp = os.clock() + 3, hl = hl, ln = ln, nm = nm }
-					end
-					bind(RunService.RenderStepped, function()
-						local cam = workspace.CurrentCamera
-						local vp = cam.ViewportSize
-						for by, r in pairs(tracers) do
-							local root = by.Character and H.root(by)
-							if os.clock() > r.exp or not root then
-								pcall(function() r.hl:Destroy() r.ln:Destroy() r.nm:Destroy() end)
-								tracers[by] = nil
-							else
-								local v = cam:WorldToViewportPoint(root.Position)
-								local px, py = v.X, v.Y
-								if v.Z < 0 then px, py = vp.X - px, vp.Y - py end
-								px, py = math.clamp(px, 12, vp.X - 12), math.clamp(py, 12, vp.Y - 12)
-								local o = Vector2.new(vp.X / 2, vp.Y / 2)
-								local d = Vector2.new(px, py) - o
-								r.ln.Position = UDim2.fromOffset(o.X, o.Y)
-								r.ln.Size = UDim2.fromOffset(d.Magnitude, 2)
-								r.ln.Rotation = math.deg(math.atan2(d.Y, d.X))
-								r.nm.Position = UDim2.fromOffset(px, py - 6)
-							end
-						end
-					end)
-					local LH = {}
-					local function creatorOf(hum)
-						local t = hum and hum:FindFirstChild("creator")
-						local v = t and t.Value
-						if typeof(v) == "Instance" then
-							if v:IsA("Player") then return v end
-							return Players:GetPlayerFromCharacter(v)
-						end
-					end
-					function __rvT4_4.nearestArmed(victim)
-						local vr = H.root(victim)
-						if not vr then return nil end
-						local best, bd
-						for _, p in ipairs(Players:GetPlayers()) do
-							if p ~= victim and p.Character and H.root(p) and p.Character:FindFirstChildOfClass("Tool") then
-								local d = (H.root(p).Position - vr.Position).Magnitude
-								if d < 120 and (not bd or d < bd) then best, bd = p, d end
-							end
-						end
-						return best
-					end
-					local function line(killer, victim, guess)
-						local me = player
-						local kn = killer and esc(killer.DisplayName) or "?"
-						local vn = esc(victim.DisplayName)
-						local col = WHITE
-						if killer == me then col = C3n(120, 235, 160) elseif victim == me then col = C3n(255, 120, 120) end
-						pushFeed("<b>" .. kn .. "</b>" .. (guess and "?" or "") .. "  \u{2192}  <b>" .. vn .. "</b>", col)
-					end
-					local function attach(p, char)
-						local hum = char:WaitForChild("Humanoid", 8)
-						if not hum then return end
-						local lastH = hum.Health
-						hum.HealthChanged:Connect(function(h)
-							local dmg = lastH - h
-							lastH = h
-							if dmg > 0.5 then
-								local by = creatorOf(hum)
-								local guess = false
-								if not by then by = __rvT4_4.nearestArmed(p) guess = by ~= nil end
-								LH[p] = { by = by, t = os.clock(), dmg = dmg, guess = guess }
-								if p == player and by and by ~= player then
-									__rvT4_4.flashAttacker(by, dmg, guess)
-									if X.feed ~= "Off" then pushFeed("<b>" .. esc(by.DisplayName) .. "</b>" .. (guess and "?" or "") .. " hit you  -" .. math.floor(dmg), C3n(255, 170, 110)) end
-								end
-							end
-						end)
-						hum.Died:Connect(function()
-							local rec = LH[p]
-							local killer = creatorOf(hum)
-							local guess = false
-							if not killer and rec and rec.by and os.clock() - rec.t < 6 then killer, guess = rec.by, rec.guess end
-							if killer == p then killer = nil end
-							if X.feed == "All" or (X.feed == "Mine" and (killer == player or p == player)) then line(killer, p, guess) end
-							if p == player and X.spec and killer and killer.Character then
-								local kh = killer.Character:FindFirstChildOfClass("Humanoid")
-								if kh then
-									task.delay(1.2, function() pcall(function() workspace.CurrentCamera.CameraSubject = kh end) end)
-									task.delay(7, function() pcall(function() local _, h2 = H.me() workspace.CurrentCamera.CameraSubject = h2 or player.Character:FindFirstChildOfClass("Humanoid") end) end)
-								end
-							end
-						end)
-					end
-					local function hookPlayer(p)
-						if p.Character then task.spawn(attach, p, p.Character) end
-						bind(p.CharacterAdded, function(ch) task.spawn(attach, p, ch) end)
-					end
-					for _, p in ipairs(Players:GetPlayers()) do hookPlayer(p) end
-					bind(Players.PlayerAdded, hookPlayer)
-					-- ---------- RADAR + LOW-HP ALERT ----------
-					H.header(sc, 120, "EXTRAS")
-					H.toggle(sc, 121, "Radar (enemies around you)", false, function(v) X.radar = v end)
-					H.num(sc, 122, "Radar range (studs)", function() return X.rRange end, function(v) X.rRange = v end, 50, 500, 25, nil, 100000)
-					H.num(sc, 122.5, "Radar size (px)", function() return X.radSz end, function(v) X.radSz = v end, 100, 420, 10)
-					H.toggle(sc, 123, "Low-HP red alert", false, function(v) X.low = v end)
-					local rad = mk("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 110), Size = UDim2.fromOffset(120, 120), BackgroundColor3 = C3n(10, 14, 22), BackgroundTransparency = 0.3, Visible = false, ZIndex = 4 }, cg)
-					corner(rad, 60)
-					mk("UIStroke", { Color = C3n(120, 220, 255), Transparency = 0.5, Thickness = 1.5 }, rad)
-					mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 6 }, rad)
-					local dots = {}
-					local vig = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C3n(255, 20, 30), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 1, Active = false }, cg)
-					local acc3 = 0
-					bind(RunService.Heartbeat, function(dt)
-						acc3 += dt
-						if acc3 < 0.08 then return end
-						acc3 = 0
-						rad.Visible = X.radar
-						if X.radar then
-							local hs = X.radSz / 2
-							if rad.Size.X.Offset ~= X.radSz then
-								rad.Size = UDim2.fromOffset(X.radSz, X.radSz)
-								local rc = rad:FindFirstChildOfClass("UICorner")
-								if rc then rc.CornerRadius = UDim.new(0, hs) end
-							end

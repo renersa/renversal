@@ -1,377 +1,3 @@
-					end
-					return table.concat(out2)
-				end
-				local hv = mk("ScrollingFrame", { Position = box.Position, Size = box.Size, BackgroundColor3 = SURF, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.XY, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.XY, Visible = false, ZIndex = 5 }, pg)
-				corner(hv, 12)
-				mk("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, hv)
-				__rvT2_4.gut = mk("TextLabel", { Size = UDim2.fromOffset(30, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", RichText = true, Font = Enum.Font.Code, TextSize = 13, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, hv)
-				local body = mk("TextButton", { Position = UDim2.fromOffset(38, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, Text = "", RichText = true, Font = Enum.Font.Code, TextSize = 13, TextColor3 = TXT, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, AutoButtonColor = false, ZIndex = 6 }, hv)
-				local lastSrc, lastErr
-				function refreshView()
-					local src = box.Text
-					if box:IsFocused() or src == "" then hv.Visible = false return end
-					if src ~= lastSrc or __rvT2_4.errLine ~= lastErr then
-						lastSrc, lastErr = src, __rvT2_4.errLine
-						local nl = select(2, src:gsub("\n", "\n")) + 1
-						local g = {}
-						for k = 1, math.min(nl, 2000) do
-							g[k] = (k == __rvT2_4.errLine) and ('<font color="#FF6B63"><b>' .. k .. ' &gt;</b></font>') or ('<font color="#5A6678">' .. k .. "</font>")
-						end
-						__rvT2_4.gut.Text = table.concat(g, "\n")
-						body.Text = (#src > 24000) and ex(src) or hl(src)
-					end
-					hv.Visible = true
-				end
-				body.MouseButton1Click:Connect(function() hv.Visible = false box:CaptureFocus() end)
-				box.Focused:Connect(function() hv.Visible = false end)
-				box.FocusLost:Connect(function() task.defer(refreshView) end)
-				box:GetPropertyChangedSignal("Text"):Connect(function() if not box:IsFocused() then refreshView() end end)
-				task.defer(refreshView)
-			end
-			-- phone keyboards often replace quotes with “ ” ‘ ’ (causing "unfinished string" errors): normalized before test/run
-			local function clean(code)
-				local r = {
-					["\u{201C}"] = '"', ["\u{201D}"] = '"', ["\u{201E}"] = '"', ["\u{2018}"] = "'", ["\u{2019}"] = "'", ["\u{201A}"] = "'",
-					["\u{00A0}"] = " ", ["\u{2009}"] = " ", ["\u{200B}"] = "", ["\u{FEFF}"] = "", ["\u{2013}"] = "-", ["\u{2014}"] = "-", ["\u{2026}"] = "...",
-				}
-				code = code:gsub("\r", "")
-				for k, v in pairs(r) do code = code:gsub(k, v) end
-				return code
-			end
-			local function testCode()
-				local code = clean(box.Text)
-				if code:gsub("%s", "") == "" then __rvT2_4.setStat(IDC, "empty") return end
-				local ls = loadstring
-				if not ls and getgenv then ls = getgenv().loadstring end
-				if not ls then __rvT2_4.setStat(WNC, "executor without loadstring, can't be tested") return end
-				local ok, fn, err = pcall(ls, code)
-				if ok and fn then __rvT2_4.setStat(OKC, "WORK - syntax valid (only tested, not run)")
-				else __rvT2_4.setStat(ERC, "ERROR - " .. tostring(ok and err or fn):gsub("%s+", " "):sub(1, 140)) end
-			end
-			local testTok = 0
-			box:GetPropertyChangedSignal("Text"):Connect(function()
-				testTok += 1
-				local my = testTok
-				task.delay(0.35, function() if my == testTok then pcall(testCode) end end)
-			end)
-			task.spawn(function() -- periodic auto refresh
-				while alive() and not killed do
-					if pg.Visible then pcall(testCode) end
-					task.wait(3)
-				end
-			end)
-			local watchUntil = 0
-			bind(__rvT2_4.LogService.MessageOut, function(msg, typ)
-				if os.clock() > watchUntil then return end
-				local kind = (typ == Enum.MessageType.MessageError) and "err" or ((typ == Enum.MessageType.MessageWarning) and "warn" or nil)
-				__rvT2_4.log(msg, kind)
-			end)
-			__rvT2_4.runB.MouseButton1Click:Connect(function()
-				click()
-				local code = clean(box.Text)
-				if code:gsub("%s", "") == "" then __rvT2_4.log(T("Script is empty"), "warn") return end
-				local ls = loadstring
-				if not ls and getgenv then ls = getgenv().loadstring end
-				if not ls then __rvT2_4.log(T("This executor does not support loadstring"), "err") return end
-				local fn, err = ls(code)
-				if not fn then __rvT2_4.log(tostring(err), "err") __rvT2_4.setStat(ERC, "ERROR - " .. tostring(err):sub(1, 140)) return end
-				watchUntil = os.clock() + 6
-				task.spawn(function()
-					local ok, e = pcall(fn)
-					if ok then __rvT2_4.log(T("Executed successfully"), "ok") __rvT2_4.setStat(OKC, "WORK - ran successfully") else __rvT2_4.log(tostring(e), "err") __rvT2_4.setStat(ERC, "ERROR (runtime) - " .. tostring(e):sub(1, 140)) end
-				end)
-			end)
-			clrB.MouseButton1Click:Connect(function()
-				click()
-				box.Text = ""
-				lines = {}
-				for _, c in ipairs(out:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
-			end)
-			__rvT2_4.cpB.MouseButton1Click:Connect(function()
-				click()
-				copyText(box.Text)
-			end)
-			__rvT2_4.execHook = function(name, code)
-				if #state.scripts >= 12 then table.remove(state.scripts, #state.scripts) end
-				local n = #state.scripts + 1
-				state.scripts[n] = { name = tostring(name):sub(1, 16), code = code }
-				__rvT2_4.renderTabs()
-				__rvT2_4.selectTab(n)
-			end
-			__rvT2_4.renderTabs()
-			__rvT2_4.selectTab(state.execIdx)
-		end
-
-		-- ---------- CATATAN ----------
-		do
-			U.stage()
-			local pg = tPages["Notes"]
-			local nb = mk("TextBox", { Size = UDim2.new(1, 0, 1, -42), BackgroundColor3 = SURF, Text = state.notes or "", PlaceholderText = "Write your notes here...", PlaceholderColor3 = DIM, ClearTextOnFocus = false, MultiLine = true, TextWrapped = true, ClipsDescendants = true, Font = FONT, TextSize = 14, TextColor3 = TXT, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top }, pg)
-			corner(nb, 12)
-			mk("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }, nb)
-			local cnt = lab(pg, "", 11, FONT, DIM, UDim2.new(0, 0, 1, -32), UDim2.fromOffset(160, 32))
-			local function upd() cnt.Text = #nb.Text .. " / 5000" end
-			nb:GetPropertyChangedSignal("Text"):Connect(function()
-				if #nb.Text > 5000 then nb.Text = nb.Text:sub(1, 5000) return end
-				state.notes = nb.Text
-				upd()
-				saveSoon()
-			end)
-			upd()
-			local cp = mk("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -88, 1, 0), Size = UDim2.fromOffset(80, 32), BackgroundColor3 = SURF2, Text = "COPY", Font = FONTK, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false }, pg)
-			corner(cp, 11)
-			cp.MouseButton1Click:Connect(function() click() copyText(nb.Text) end)
-			local cl = mk("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0), Size = UDim2.fromOffset(80, 32), BackgroundColor3 = SURF2, Text = "CLEAR", Font = FONTK, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false }, pg)
-			corner(cl, 11)
-			cl.MouseButton1Click:Connect(function() click() nb.Text = "" end)
-		end
-
-		-- ---------- GUI DETECTOR (find & close other scripts' GUIs that clutter the screen) ----------
-		do
-			U.stage()
-			local pg = tPages["UI Detector"]
-			local function say(k, t) if U.say then U.say(k, t) end end
-			local function L(id, en)
-				if curLang == 2 then return id end
-				if curLang ~= 1 then TR.K[en] = true end
-				return en
-			end
-			__rvT5_4.CG = game:GetService("CoreGui")
-			__rvT5_4.ROBLOX_CG = { RobloxGui = true, TopBarApp = true, PlayerList = true, Chat = true, ThemeProvider = true, PurchasePrompt = true, RobloxNetworkPauseNotification = true, RobloxLoadingGui = true, DevConsoleMaster = true, InGameMenu = true, ControlGui = true, TouchGui = true, BubbleChat = true, ExperienceChat = true, FoundationOverlay = true, CoreScripts = true, TeleportEffect = true, ScreenshotHud = true }
-			local seen, base, rows = {}, {}, {}
-			function __rvT5_4.roots()
-				local r = { player:FindFirstChildOfClass("PlayerGui") }
-				pcall(function() local h = gethui(); if typeof(h) == "Instance" then r[#r + 1] = h end end)
-				pcall(function() r[#r + 1] = __rvT5_4.CG end)
-				return r
-			end
-			function __rvT5_4.isMine(g)
-				local n = g.Name
-				return g == gui or g:GetAttribute("_cb20ce54") ~= nil or g:IsDescendantOf(gui) or n:find("cb20ce", 1, true) ~= nil
-					or n:match("^Chiaro") ~= nil or n:match("^_?[Rr][Vv]") ~= nil or n:match("^RenVersal") ~= nil
-			end
-			local function scan()
-				local out = {}
-				for _, root in ipairs(__rvT5_4.roots()) do
-					local okc, ch = pcall(function() return root:GetChildren() end)
-					if okc then
-						for _, g in ipairs(ch) do
-							if (g:IsA("ScreenGui") or g:IsA("BillboardGui") or g:IsA("SurfaceGui")) and not __rvT5_4.isMine(g) and not (root == __rvT5_4.CG and __rvT5_4.ROBLOX_CG[g.Name]) then
-								if g:IsA("ScreenGui") then out[#out + 1] = g end
-							end
-						end
-					end
-				end
-				return out
-			end
-			-- baseline = GUIs that already exist when the script loads (the game's); those appearing afterwards = "new"
-			for _, g in ipairs(scan()) do base[g] = true; seen[g] = 0 end
-			__rvT5_4.tick0 = 0
-			local function kill(g)
-				pcall(function() g.Enabled = false end)
-				pcall(function() for _, d in ipairs(g:GetDescendants()) do if d:IsA("GuiObject") then d.Visible = false end end end)
-				pcall(function() g:Destroy() end)
-				if g.Parent then pcall(function() g.Parent = nil end) end
-				return g.Parent == nil
-			end
-			__rvT5_4.listH = scroller(pg, UDim2.fromOffset(0, 106), UDim2.new(1, 0, 1, -106))
-			lab(pg, L("Find other script GUIs & close the ones blocking the screen.", "Find other scripts' GUIs and close the ones blocking your screen."), 11, FONT, DIM, UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 30))
-			__rvT5_4.onlyNew = true
-			function __rvT5_4.mkBtn(txt, x, w, y)
-				local b = mk("TextButton", { Position = UDim2.new(x, 0, 0, y), Size = UDim2.new(w, -4, 0, 30), BackgroundColor3 = SURF2, Text = txt, Font = FONTK, TextSize = 11, TextColor3 = TXT, AutoButtonColor = false }, pg)
-				corner(b, 10)
-				return b
-			end
-			__rvT5_4.bScan = __rvT5_4.mkBtn(L("PINDAI", "SCAN"), 0, 0.25, 36)
-			__rvT5_4.bNew = __rvT5_4.mkBtn(L("NEW ONLY", "NEW ONLY"), 0.25, 0.25, 36)
-			local bAll = __rvT5_4.mkBtn(L("CLOSE NEW", "CLOSE NEW"), 0.5, 0.25, 36)
-			__rvT5_4.bAuto = __rvT5_4.mkBtn(L("AUTO: OFF", "AUTO: OFF"), 0.75, 0.25, 36)
-			local auto = false
-			__rvT5_4.hiddenSet = setmetatable({}, { __mode = "k" })
-			local function render()
-				for _, r in ipairs(rows) do pcall(function() r:Destroy() end) end
-				rows = {}
-				local list, n = scan(), 0
-				table.sort(list, function(a, b) return (seen[a] or 0) > (seen[b] or 0) end)
-				for _, g in ipairs(list) do
-					if not seen[g] then __rvT5_4.tick0 = __rvT5_4.tick0 + 1; seen[g] = __rvT5_4.tick0 end
-					local isNew = not base[g]
-					if isNew or not __rvT5_4.onlyNew then
-						n = n + 1
-						local row = mk("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = SURF, LayoutOrder = n }, __rvT5_4.listH)
-						corner(row, 10)
-						local dot = mk("Frame", { Position = UDim2.fromOffset(10, 16), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = isNew and Color3.fromRGB(255, 170, 60) or Color3.fromRGB(110, 120, 135) }, row)
-						corner(dot, 4)
-						local kids = 0
-						pcall(function() kids = #g:GetDescendants() end)
-						lab(row, g.Name .. ((g.Enabled and not __rvT5_4.hiddenSet[g]) and "" or "  (hidden)"), 12, FONTB, TXT, UDim2.fromOffset(26, 3), UDim2.new(1, -166, 0, 18))
-						lab(row, (g.Parent and g.Parent.Name or "?") .. "  \u{2022}  " .. kids .. " obj" .. (isNew and "  \u{2022}  " .. L("new", "new") or ""), 10, FONT, DIM, UDim2.fromOffset(26, 21), UDim2.new(1, -166, 0, 14))
-						local hideB = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -82, 0.5, 0), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = SURF2, Text = (__rvT5_4.hiddenSet[g] or not g.Enabled) and "SHOW" or "HIDE", Font = FONTK, TextSize = 11, TextColor3 = (__rvT5_4.hiddenSet[g] or not g.Enabled) and Color3.fromRGB(110, 230, 140) or TXT, AutoButtonColor = false }, row)
-						corner(hideB, 9)
-						hideB.MouseButton1Click:Connect(function()
-							click()
-							local off = __rvT5_4.hiddenSet[g] or not g.Enabled
-							__rvT5_4.hiddenSet[g] = (not off) or nil
-							pcall(function() g.Enabled = off end)
-							say("det", off and (L("Shown again: ", "Restored: ") .. g.Name) or (L("Hidden: ", "Hidden: ") .. g.Name))
-							render()
-						end)
-						local x = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(70, 28), BackgroundColor3 = Color3.fromRGB(200, 70, 70), Text = L("CLOSE", "CLOSE"), Font = FONTK, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false }, row)
-						corner(x, 9)
-						x.MouseButton1Click:Connect(function()
-							click()
-							local ok = kill(g)
-							say("det", ok and (L("Closed: ", "Closed: ") .. g.Name) or (L("Disabled (can't be destroyed): ", "Disabled (cannot destroy): ") .. g.Name))
-							render()
-						end)
-						rows[#rows + 1] = row
-					end
-				end
-				if n == 0 then
-					rows[1] = lab(__rvT5_4.listH, L("No GUI found.", "No GUI found."), 12, FONT, DIM, UDim2.new(), UDim2.new(1, 0, 0, 30))
-				end
-			end
-			__rvT5_4.bScan.MouseButton1Click:Connect(function() click(); render() end)
-			__rvT5_4.bNew.MouseButton1Click:Connect(function()
-				click(); __rvT5_4.onlyNew = not __rvT5_4.onlyNew
-				__rvT5_4.bNew.Text = __rvT5_4.onlyNew and L("NEW ONLY", "NEW ONLY") or L("ALL", "ALL")
-				render()
-			end)
-			bAll.MouseButton1Click:Connect(function()
-				click()
-				local c = 0
-				for _, g in ipairs(scan()) do if not base[g] then kill(g); c = c + 1 end end
-				say("det", L("Closed: ", "Closed: ") .. c)
-				render()
-			end)
-			__rvT5_4.bAuto.MouseButton1Click:Connect(function()
-				click(); auto = not auto
-				__rvT5_4.bAuto.Text = auto and L("AUTO: ON", "AUTO: ON") or L("AUTO: OFF", "AUTO: OFF")
-				__rvT5_4.bAuto.TextColor3 = auto and Color3.fromRGB(110, 230, 140) or TXT
-			end)
-			-- auto: new GUIs that appear are closed immediately (except the game's baseline)
-			task.spawn(function()
-				while gui and gui.Parent do
-					task.wait(0.7)
-					if auto then
-						local c = 0
-						for _, g in ipairs(scan()) do if not base[g] then kill(g); c = c + 1 end end
-						if c > 0 and pageTools.Visible and pg.Visible then render() end
-					end
-				end
-			end)
-			-- ===== FLOATING PANEL: top layer (above Roblox icons/menu), contents: HIDE/SHOW + DELETE per GUI =====
-			local pan, panList, panOpen = nil, nil, false
-			local UIS = game:GetService("UserInputService")
-			function __rvT5_4.panRender()
-				if not (pan and pan.Parent) then return end
-				for _, c in ipairs(panList:GetChildren()) do if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end end
-				local n = 0
-				for _, g in ipairs(scan()) do
-					if not base[g] or not __rvT5_4.onlyNew then
-						n = n + 1
-						local r = mk("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = SURF, LayoutOrder = n }, panList)
-						corner(r, 8)
-						local off = __rvT5_4.hiddenSet[g] or not g.Enabled
-						lab(r, g.Name, 11, FONTB, off and DIM or TXT, UDim2.fromOffset(8, 0), UDim2.new(1, -112, 1, 0))
-						local hb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -52, 0.5, 0), Size = UDim2.fromOffset(46, 24), BackgroundColor3 = SURF2, Text = off and "SHOW" or "HIDE", Font = FONTK, TextSize = 10, TextColor3 = TXT, AutoButtonColor = false }, r)
-						corner(hb, 7)
-						local db = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(44, 24), BackgroundColor3 = Color3.fromRGB(200, 70, 70), Text = "DEL", Font = FONTK, TextSize = 10, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false }, r)
-						corner(db, 7)
-						hb.MouseButton1Click:Connect(function()
-							click()
-							local nowOff = __rvT5_4.hiddenSet[g] or not g.Enabled
-							__rvT5_4.hiddenSet[g] = (not nowOff) or nil
-							pcall(function() g.Enabled = nowOff end)
-							__rvT5_4.panRender()
-						end)
-						db.MouseButton1Click:Connect(function() click(); kill(g); __rvT5_4.panRender() end)
-					end
-				end
-				if n == 0 then lab(panList, L("No GUI.", "No GUI."), 11, FONT, DIM, UDim2.new(), UDim2.new(1, 0, 0, 24)) end
-			end
-			function __rvT5_4.panToggle()
-				if pan and pan.Parent then pan:Destroy(); pan = nil; panOpen = false; return end
-				panOpen = true
-				pan = mk("ScreenGui", { Name = ".dcb20ce", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 2147483647 }, getGuiParent())
-				local fr = mk("Frame", { Position = UDim2.new(1, -250, 0, 80), Size = UDim2.fromOffset(240, 230), BackgroundColor3 = BG, BorderSizePixel = 0 }, pan)
-				corner(fr, 12)
-				mk("UIStroke", { Color = Color3.fromRGB(255, 170, 60), Thickness = 1.2 }, fr)
-				local hd = mk("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, fr)
-				lab(hd, L("GUI Detector", "GUI Detector"), 12, FONTB, TXT, UDim2.fromOffset(10, 0), UDim2.new(1, -90, 1, 0))
-				local mn = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36, 0.5, 0), Size = UDim2.fromOffset(26, 22), BackgroundColor3 = SURF2, Text = "_", Font = FONTK, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false }, hd)
-				corner(mn, 7)
-				local xb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(26, 22), BackgroundColor3 = Color3.fromRGB(200, 70, 70), Text = "X", Font = FONTK, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false }, hd)
-				corner(xb, 7)
-				panList = scroller(fr, UDim2.fromOffset(6, 34), UDim2.new(1, -12, 1, -40))
-				xb.MouseButton1Click:Connect(function() __rvT5_4.panToggle() end)
-				local small = false
-				mn.MouseButton1Click:Connect(function()
-					small = not small
-					fr.Size = small and UDim2.fromOffset(240, 30) or UDim2.fromOffset(240, 230)
-					panList.Visible = not small
-				end)
-				-- geser panel
-				local drag, ds, sp, dI
-				hd.InputBegan:Connect(function(i)
-					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag, ds, sp, dI = true, i.Position, fr.Position, i end
-				end)
-				UIS.InputChanged:Connect(function(i)
-					if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or (i.UserInputType == Enum.UserInputType.Touch and i == dI)) then
-						local d = i.Position - ds
-						fr.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y)
-					end
-				end)
-				UIS.InputEnded:Connect(function(i)
-					if i.UserInputType == Enum.UserInputType.MouseButton1 or (i.UserInputType == Enum.UserInputType.Touch and i == dI) then drag = false end
-				end)
-				task.spawn(function()
-					while pan and pan.Parent do __rvT5_4.panRender(); task.wait(1) end
-				end)
-			end
-			__rvT5_4.bPan = __rvT5_4.mkBtn(L("PANEL ATAS", "TOP PANEL"), 0, 0.4, 70)
-__rvT5_4.bHideAll = __rvT5_4.mkBtn(L("HIDE NEW", "HIDE NEW"), 0.4, 0.3, 70)
-__rvT5_4.bShowAll = __rvT5_4.mkBtn(L("SHOW ALL", "SHOW ALL"), 0.7, 0.3, 70)
-__rvT5_4.bHideAll.MouseButton1Click:Connect(function()
-	click()
-	local c = 0
-	for _, g in ipairs(scan()) do
-		if not base[g] and g.Enabled then __rvT5_4.hiddenSet[g] = true pcall(function() g.Enabled = false end) c += 1 end
-	end
-	say("det", L("Hidden: ", "Hidden: ") .. c)
-	render()
-end)
-__rvT5_4.bShowAll.MouseButton1Click:Connect(function()
-	click()
-	local c = 0
-	for g in pairs(__rvT5_4.hiddenSet) do
-		if g.Parent then pcall(function() g.Enabled = true end) c += 1 end
-	end
-	for _, g in ipairs(scan()) do
-		if not g.Enabled and not base[g] then pcall(function() g.Enabled = true end) end
-	end
-	__rvT5_4.hiddenSet = setmetatable({}, { __mode = "k" })
-	say("det", L("Shown again: ", "Restored: ") .. c)
-	render()
-end)
-			__rvT5_4.bPan.MouseButton1Click:Connect(function() click(); __rvT5_4.panToggle() end)
-			render()
-		end
-
-		-- ---------- TIMER (stopwatch + hitung mundur) ----------
-		do
-			U.stage()
-			local pg = tPages["Timer"]
-			function __rvT6_4.fmtT(t)
-				t = math.max(0, t)
-				return string.format("%02d:%02d.%02d", math.floor(t / 60), math.floor(t % 60), math.floor((t * 100) % 100))
-			end
-			local function card(x, w)
-				local f = mk("Frame", { Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, w, 1, 0), BackgroundColor3 = SURF }, pg)
-				corner(f, 14)
-				return f
-			end
-			local function btn(parent, x, y, w, text, accent)
 				local b = mk("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 32), BackgroundColor3 = SURF2, Text = text, Font = FONTK, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false }, parent)
 				corner(b, 11)
 				if accent then acc(b) b.TextColor3 = INK end
@@ -1471,24 +1097,11 @@ local url = "https://www.haxscripts.com/feeds/posts/default" .. (lbl and ("/-/" 
 				U.invClient = function(on) state.invClient = on saveSoon() pcall(ciApply) pcall(syncAll) end
 			end
 			sliderRow(sc, nxt(), "Hide distance for real invisible (studs)", 1000000, 100000000, function() return tonumber(state.invDist) or 20000000 end, function(v) state.invDist = math.floor(v / 100000 + 0.5) * 100000 saveSoon() end, function(v) return string.format("%.1fM", v / 1e6) end)
-			do
-				local v2Busy = false
-				button("{i:ghost} Invisible v2 (run external script)", function()
-					if v2Busy then return end
-					v2Busy = true
-					task.spawn(function()
-						local ok, err = pcall(function()
-							local src = __rvT1_1.get("https://pastebin.com/raw/3Rnd9rHf")
-							local fn, cerr = loadstring(src)
-							if not fn then error(cerr or "compile failed", 0) end
-							fn()
-						end)
-						v2Busy = false
-						setStatus(ok and "Invisible v2 executed" or ("Invisible v2 failed: " .. tostring(err):sub(1, 80)))
-						if not ok then U.note("Invisible v2 failed: " .. tostring(err):sub(1, 80)) end
-					end)
-				end)
-			end
+			button("{i:ghost} Invisible v2 (on/off, key G)", function()
+				U.invis2Button(true)
+				U.invis2(not U.invis2State())
+				setStatus(U.invis2State() and "Invisible v2 ON" or "Invisible v2 OFF")
+			end)
 			statL = stat("inv")
 			note("Infinite-Yield style: your real body is sent far into the sky and frozen, you play a local copy. Others cannot see you. Turn off to return to the same spot. If a game kicks for position, turn off.", 40)
 		end)()
@@ -3902,11 +3515,6 @@ local url = "https://www.haxscripts.com/feeds/posts/default" .. (lbl and ("/-/" 
 				local pt = mk("TextLabel", { Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(46, 11), BackgroundColor3 = st.bg, Text = st.text, Font = FONTK, TextSize = 7, TextColor3 = st.ink, ZIndex = 5 }, f)
 				corner(pt, 5)
 				mk("UIStroke", { Color = st.edge, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pt)
-			end
-			if tonumber(uid) and tostring(uid) ~= tostring(player.UserId) then
-				local dmB = mk("TextButton", { Position = UDim2.fromOffset(30, 34), Size = UDim2.fromOffset(20, 16), BackgroundColor3 = C3(64, 150, 255), Text = "DM", Font = FONTK, TextSize = 8, TextColor3 = WHITE, AutoButtonColor = false, ZIndex = 4 }, f)
-				corner(dmB, 8)
-				dmB.MouseButton1Click:Connect(function() click() if U.chatDMByRid then U.chatDMByRid(tonumber(uid), display or name) end end)
 			end
 			local nl = lab(f, "", 13, FONTK, TXT, UDim2.fromOffset(54, 6), UDim2.new(0.6, -54, 0, 20))
 			nl.RichText, nl.Text, nl.TextTruncate = true, U.tierName(uid, display or name), Enum.TextTruncate.AtEnd
@@ -7351,3 +6959,479 @@ local panDrag, panStart, panX, panY, panInp, panMoved = false, nil, 0, 0, nil, f
 						kl.AutomaticSize = Enum.AutomaticSize.X
 						kl.LayoutOrder = 3
 					end
+					local drag, moved, sp0, pos0, dInp = false, false, nil, nil, nil
+					f.InputBegan:Connect(function(input)
+						if isPress(input) then drag, moved, dInp = true, false, input sp0, pos0 = Vector2.new(input.Position.X, input.Position.Y), f.Position end
+					end)
+					bind(UserInputService.InputEnded, function(input)
+						if drag and isPress(input) and (input.UserInputType ~= Enum.UserInputType.Touch or input == dInp) then
+							drag = false
+							if moved then
+								local hh = hkOf(a.id)
+								hh.x, hh.y = f.Position.X.Offset, f.Position.Y.Offset
+								saveSoon()
+							else
+								click()
+								run(a)
+							end
+						end
+					end)
+					bind(UserInputService.InputChanged, function(input)
+						if drag and (input.UserInputType == Enum.UserInputType.MouseMovement or (input.UserInputType == Enum.UserInputType.Touch and input == dInp)) then
+							local d = Vector2.new(input.Position.X, input.Position.Y) - sp0
+							if d.Magnitude > 8 then moved = true end
+							if moved then f.Position = UDim2.fromOffset(pos0.X.Offset + d.X, pos0.Y.Offset + d.Y) end
+						end
+					end)
+					m = { f = f, dot = dot, st = st }
+					minis[a.id] = m
+				elseif not h.mini and m then
+					pcall(function() m.f:Destroy() end)
+					minis[a.id] = nil
+					m = nil
+				end
+				if m then
+					local on = a.get and a.get() or false
+					if a.get then
+						m.dot.BackgroundColor3 = on and ACCG or DIM
+						m.st.Transparency = on and 0 or 0.35
+					else
+						m.dot.BackgroundColor3 = TXT
+					end
+				end
+			end
+		end
+		syncs[#syncs + 1] = refreshMinis
+		U.ACTS, U.ACT_BY, U.hkOf, U.keyOf, U.refreshMinis = ACTS, ACT_BY, hkOf, keyOf, refreshMinis
+		task.spawn(function()
+			while alive() and gui and gui.Parent do
+				pcall(refreshMinis)
+				task.wait(0.4)
+			end
+		end)
+
+		-- ---------- halaman Settings > Hotkeys ----------
+		local kbWait
+		U.kbStart = function(id) kbWait = id syncAll() task.delay(8, function() if kbWait == id then kbWait = nil syncAll() end end) end
+		U.kbBusy = function() return kbWait ~= nil or (U.kbSwallow ~= nil and os.clock() - U.kbSwallow < 0.25) end
+		do
+			local p = subs["Hotkey"]
+			if p then
+				lab(p, "HOTKEYS & MINI UI (PC: press key / Mobile: mini UI)", 10, FONTK, DIM, nil, UDim2.new(1, 0, 0, 16)).LayoutOrder = 1
+				local hint = lab(p, "Click a hotkey button then press a keyboard key. Backspace = remove hotkey, Esc = cancel. 'Small UI' shows a tiny draggable button (tap = run / ON-OFF), so it works without a keyboard.", 10, Enum.Font.Gotham, DIM, nil, UDim2.new(1, 0, 0, 40))
+				hint.LayoutOrder = 2
+				hint.TextWrapped = true
+				hint.TextYAlignment = Enum.TextYAlignment.Top
+				for i, a in ipairs(ACTS) do
+					local f = mk("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = SURF, LayoutOrder = 10 + i }, p)
+					corner(f, 10)
+					lab(f, a.label, 12, FONTB, TXT, UDim2.fromOffset(10, 0), UDim2.new(0.38, 0, 1, 0))
+					local kb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(104, 26), BackgroundColor3 = SURF2, Text = "", Font = FONTK, TextSize = 11, TextColor3 = TXT, AutoButtonColor = false }, f)
+					corner(kb, 8)
+					local mb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -120, 0.5, 0), Size = UDim2.fromOffset(88, 26), BackgroundColor3 = SURF2, Text = "", Font = FONTB, TextSize = 10, TextColor3 = TXT, AutoButtonColor = false }, f)
+					corner(mb, 8)
+					local function show()
+						local w = (kbWait == a.id)
+						kb.Text = w and "Press a key..." or (keyShow(keyOf(a)) or "\u{2014}")
+						kb.BackgroundColor3 = w and C3(214, 150, 40) or SURF2
+						kb.TextColor3 = w and INK or TXT
+						local on = hkOf(a.id).mini == true
+						mb.Text = on and "Mini UI: ON" or "Mini UI: OFF"
+						mb.BackgroundColor3 = on and ACCG or SURF2
+						mb.TextColor3 = on and INK or DIM
+					end
+					syncs[#syncs + 1] = show
+					show()
+					kb.MouseButton1Click:Connect(function()
+						click()
+						kbWait = a.id
+						syncAll()
+						task.delay(8, function() if kbWait == a.id then kbWait = nil syncAll() end end)
+					end)
+					mb.MouseButton1Click:Connect(function()
+						click()
+						local h = hkOf(a.id)
+						h.mini = not h.mini
+						saveSoon()
+						syncAll()
+						refreshMinis()
+					end)
+				end
+				local cb = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = SURF, Text = "Command list (;help)", Font = FONTB, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false, LayoutOrder = 100 }, p)
+				corner(cb, 10)
+				cb.MouseButton1Click:Connect(function() click() if U.openCmdList then U.openCmdList() end end)
+			end
+		end
+		bind(UserInputService.InputBegan, function(input)
+			if not kbWait or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+			local id, kc = kbWait, input.KeyCode
+			kbWait = nil
+			U.kbSwallow = os.clock()
+			if kc == Enum.KeyCode.Escape then
+				-- batal
+			elseif kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.Delete then
+				hkOf(id).key = "-"
+			elseif kc ~= Enum.KeyCode.Unknown then
+				hkOf(id).key = kc.Name
+			end
+			syncAll()
+			saveSoon()
+			for k in pairs(minis) do pcall(function() minis[k].f:Destroy() end) minis[k] = nil end
+			refreshMinis()
+			local a = ACT_BY[id]
+			U.quiet("Hotkey " .. (a and a.label or id) .. ": " .. tostring(keyShow(keyOf(a)) or "\u{2014}"))
+		end)
+		bind(UserInputService.InputBegan, function(input, processed)
+			if processed or kbWait or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+			if UserInputService:GetFocusedTextBox() then return end
+			if U.kbBusy and U.kbBusy() then return end
+			for _, a in ipairs(ACTS) do
+				local k = keyOf(a)
+				if k and input.KeyCode.Name == k then
+					run(a)
+					return
+				end
+			end
+		end)
+
+		-- ---------- command bar ----------
+		function U.openDex()
+			local ls = loadstring or (getgenv and getgenv().loadstring)
+			if not ls then U.note("Executor has no loadstring") return end
+			task.spawn(function()
+				local urls = {
+					"https://raw.githubusercontent.com/infyiff/backup/main/dex.lua",
+					"https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua",
+					"https://raw.githubusercontent.com/LorekeeperZinnia/Dex/master/main.lua",
+				}
+				for _, u in ipairs(urls) do
+					local ok, src = pcall(function() return __rvT1_1.get(u) end)
+					if ok and type(src) == "string" and #src > 200 then
+						local fn = ls(src)
+						if fn then
+							local okR = pcall(fn)
+							if okR then U.note("Dex opened") return end
+						end
+					end
+				end
+				U.note("Could not load Dex (blocked or offline)")
+			end)
+		end
+		local CMDS = {}
+		U.CMDS = CMDS
+		local function addCmd(name, usage, desc, fn, alias)
+			local c = { name = name, usage = usage, desc = desc, fn = fn }
+			CMDS[#CMDS + 1] = c
+			CMDS[name] = c
+			for _, al in ipairs(alias or {}) do CMDS[al] = c end
+		end
+		local function toggleCmd(label, get, set)
+			return function(args)
+				local want = onoff(args[1])
+				if want == nil then want = not get() end
+				set(want)
+				syncAll()
+				say2(label .. ": " .. (want and "ON" or "OFF"))
+			end
+		end
+		addCmd("help", ";help", "command list", function()
+			local names = {}
+			for _, c in ipairs(CMDS) do names[#names + 1] = c.name end
+			say2("Command: " .. table.concat(names, ", ") .. " (type ;name)")
+		end, { "cmds", "?" })
+		addCmd("fly", ";fly [on/off|speed]", "fly (number = speed)", function(args)
+			local n = tonumber(args[1])
+			if n then state.flySpeed = math.clamp(n, 1, 500) saveSoon() U.setFly(true) syncAll() say2("Fly: ON speed " .. state.flySpeed) return end
+			local want = onoff(args[1])
+			if want == nil then want = not state.fly end
+			U.setFly(want) syncAll() say2("Fly: " .. (want and "ON" or "OFF"))
+		end)
+		local function clickFlingCmd(kind, label)
+			return toggleCmd(label, function() return U.clickFlingState and U.clickFlingState(kind) end, function(v) if U.setClickFling then U.setClickFling(kind, v) end end)
+		end
+		addCmd("clicktofling", ";clicktofling [on/off]", "tap a player to fling them", clickFlingCmd("body", "Click to fling"), { "ctf" })
+		addCmd("clicktoflingtools", ";clicktoflingtools [on/off]", "tap a player to fling them with a tool or gear", clickFlingCmd("tool", "Click to fling (tools)"), { "ctft", "clicktoflingtool", "clicktoflinggears" })
+		addCmd("unclicktofling", ";unclicktofling", "turn off click to fling", function() if U.setClickFling then U.setClickFling("body", false) U.setClickFling("tool", false) end say2("Click to fling: OFF") end)
+		-- ===== 5.20 extras: invis v2, god, tool commands, tab opener =====
+		do
+			local function hostGui(name, order)
+				local g = Instance.new("ScreenGui")
+				g.Name, g.ResetOnSpawn, g.DisplayOrder = name, false, order
+				local parent
+				pcall(function() parent = gethui() end)
+				if typeof(parent) ~= "Instance" then parent = game:GetService("CoreGui") end
+				if not pcall(function() g.Parent = parent end) or not g.Parent then g.Parent = player:WaitForChild("PlayerGui") end
+				return g
+			end
+			local function humOf()
+				local ch = player.Character
+				return ch and ch:FindFirstChildOfClass("Humanoid"), ch
+			end
+
+			-- ---------- invisible v2: real body drops out of sight between physics and render ----------
+			local iv = { on = false, conns = {}, ghosts = {}, faded = {}, n = 0 }
+			local function ivFade(ch, on)
+				if on then
+					for _, d in ipairs(ch:GetDescendants()) do
+						if (d:IsA("BasePart") or d:IsA("Decal")) and d.Transparency == 0 then
+							iv.faded[d] = d.Transparency
+							d.Transparency = 0.5
+						end
+					end
+				else
+					for d, t in pairs(iv.faded) do pcall(function() d.Transparency = t end) end
+					iv.faded = {}
+				end
+			end
+			local function ivDropGhost(orig)
+				local g = iv.ghosts[orig]
+				if g then iv.ghosts[orig] = nil iv.n -= 1 pcall(function() g:Destroy() end) end
+			end
+			-- StreamingEnabled games unload the map around the hidden body: keep a local copy until it streams back
+			local function ivKeepMap()
+				if not workspace.StreamingEnabled then return end
+				local fold = Instance.new("Folder")
+				fold.Name = "rvKeepMap"
+				fold.Parent = workspace.CurrentCamera
+				iv.fold = fold
+				iv.conns[#iv.conns + 1] = workspace.DescendantRemoving:Connect(function(p)
+					if not iv.on or iv.n >= 1500 or iv.ghosts[p] or not p:IsA("BasePart") or not p.Anchored or p.Transparency >= 1 then return end
+					local home = iv.home
+					if not home or (p.Position - home).Magnitude > 350 + p.Size.Magnitude then return end
+					local ok, copy = pcall(function() local a = p.Archivable p.Archivable = true local c = p:Clone() p.Archivable = a return c end)
+					if not ok or not copy then return end
+					iv.ghosts[p] = copy
+					iv.n += 1
+					copy.Parent = fold
+				end)
+				iv.conns[#iv.conns + 1] = workspace.DescendantAdded:Connect(ivDropGhost)
+				task.spawn(function()
+					while iv.on and iv.fold == fold do
+						if iv.home then pcall(function() player:RequestStreamAroundAsync(iv.home) end) end
+						task.wait(1.5)
+					end
+				end)
+			end
+			local function ivStop()
+				iv.on = false
+				for _, c in ipairs(iv.conns) do pcall(function() c:Disconnect() end) end
+				iv.conns = {}
+				if iv.fold then pcall(function() iv.fold:Destroy() end) iv.fold = nil end
+				iv.ghosts, iv.n, iv.home = {}, 0, nil
+				local hum, ch = humOf()
+				if hum then hum.CameraOffset = Vector3.zero end
+				if ch then ivFade(ch, false) end
+			end
+			local function ivStart()
+				local hum, ch = humOf()
+				if not (hum and ch and ch:FindFirstChild("HumanoidRootPart")) then return false end
+				iv.on = true
+				ivFade(ch, true)
+				ivKeepMap()
+				local busy = false
+				iv.conns[#iv.conns + 1] = RunService.Heartbeat:Connect(function()
+					if busy or not iv.on then return end
+					local h, c = humOf()
+					local root = c and c:FindFirstChild("HumanoidRootPart")
+					if not (h and root) or h.Health <= 0 then return end
+					busy = true
+					local real = root.CFrame
+					local off = h.CameraOffset
+					iv.home = real.Position
+					local hidden = real * CFrame.new(0, -200000, 0)
+					root.CFrame = hidden
+					h.CameraOffset = hidden:ToObjectSpace(CFrame.new(real.Position)).Position
+					RunService.RenderStepped:Wait()
+					if root.Parent then root.CFrame = real end
+					h.CameraOffset = off
+					busy = false
+				end)
+				return true
+			end
+			local invBtn
+			local function ivPaint()
+				if not invBtn then return end
+				invBtn.Text = iv.on and "Invisible: ON" or "Invisible: OFF"
+				invBtn.BackgroundColor3 = iv.on and Color3.fromRGB(242, 242, 245) or Color3.fromRGB(16, 16, 19)
+				invBtn.TextColor3 = iv.on and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(242, 242, 245)
+			end
+			function U.invis2State() return iv.on end
+			function U.invis2(on)
+				if on and not iv.on then
+					if not ivStart() then say2("Invis v2: character is not ready") return false end
+				elseif not on and iv.on then
+					ivStop()
+				end
+				ivPaint()
+				return true
+			end
+			function U.invis2Button(show)
+				if not show then
+					if invBtn then invBtn.Parent:Destroy() invBtn = nil end
+					return
+				end
+				if invBtn then return end
+				local g = hostGui("RVInvis", 58)
+				local b = Instance.new("TextButton")
+				b.AnchorPoint, b.Position, b.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(104, 32)
+				b.Font, b.TextSize, b.AutoButtonColor, b.BorderSizePixel = Enum.Font.GothamBold, 12, false, 0
+				b.Size = UDim2.fromOffset(122, 32)
+				b.Parent = g
+				Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+				local s = Instance.new("UIStroke")
+				s.Color, s.Transparency, s.ApplyStrokeMode = Color3.fromRGB(255, 255, 255), 0.6, Enum.ApplyStrokeMode.Border
+				s.Parent = b
+				local drag, from, start, moved
+				b.InputBegan:Connect(function(i)
+					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag, from, start, moved = i, i.Position, b.Position, false end
+				end)
+				b.InputEnded:Connect(function(i) if i == drag then drag = nil end end)
+				bind(UserInputService.InputChanged, function(i)
+					if not drag or not (i == drag or i.UserInputType == Enum.UserInputType.MouseMovement) then return end
+					local d = i.Position - from
+					if math.abs(d.X) + math.abs(d.Y) > 10 then moved = true end
+					if moved then b.Position = UDim2.new(start.X.Scale, start.X.Offset + d.X, start.Y.Scale, start.Y.Offset + d.Y) end
+				end)
+				b.MouseButton1Click:Connect(function()
+					if moved then moved = false return end
+					U.invis2(not iv.on)
+				end)
+				invBtn = b
+				ivPaint()
+			end
+			bind(UserInputService.InputBegan, function(i, typed)
+				if not typed and invBtn and i.KeyCode == Enum.KeyCode.G then U.invis2(not iv.on) end
+			end)
+			bind(player.CharacterAdded, function()
+				if iv.on then ivStop() ivPaint() say2("Invis v2 turned off (respawned)") end
+			end)
+
+			-- ---------- god: the server counts you dead once, so it cannot kill you again ----------
+			local god = { on = false }
+			local function keepAlive(hum)
+				if god.conn then god.conn:Disconnect() end
+				god.conn = RunService.Heartbeat:Connect(function()
+					if not god.on or not hum.Parent then return end
+					pcall(function()
+						hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+						if hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
+						if hum:GetState() == Enum.HumanoidStateType.Dead then hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+					end)
+				end)
+			end
+			function U.godState() return god.on end
+			function U.god(on)
+				local hum, ch = humOf()
+				if not on then
+					if not god.on then return end
+					god.on = false
+					if god.conn then god.conn:Disconnect() god.conn = nil end
+					if type(replicatesignal) == "function" and god.perm then pcall(replicatesignal, player.Kill) end
+					if hum then pcall(function() hum.BreakJointsOnDeath = true hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) hum.Health = 0 hum:ChangeState(Enum.HumanoidStateType.Dead) end) end
+					say2("God: OFF")
+					return
+				end
+				if god.on then return end
+				if not hum then say2("God: character is not ready") return end
+				god.on, god.perm = true, false
+				pcall(function() hum.BreakJointsOnDeath = false hum.RequiresNeck = false end)
+				task.spawn(function()
+					if type(replicatesignal) == "function" then
+						local ok = pcall(replicatesignal, player.ConnectDiedSignalBackend)
+						if ok then
+							local wait = (Players.RespawnTime or 5) + 0.2
+							say2("God: wait " .. math.ceil(wait) .. "s, do not reset")
+							task.wait(wait)
+							if not god.on or player.Character ~= ch then return end
+							pcall(function()
+								hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+								hum:ChangeState(Enum.HumanoidStateType.Dead)
+								hum.Health = 0
+							end)
+							task.wait(0.25)
+							god.perm = true
+							pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) hum.Health = hum.MaxHealth hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+						end
+					end
+					if not god.on then return end
+					keepAlive(hum)
+					say2(god.perm and "God: ON (server death used up)" or "God: ON (local only, your executor has no replicatesignal)")
+				end)
+			end
+			bind(player.CharacterAdded, function()
+				if god.on then
+					god.on = false
+					if god.conn then god.conn:Disconnect() god.conn = nil end
+					say2("God turned off (respawned)")
+				end
+			end)
+
+			-- ---------- tool helpers ----------
+			local boxes = { on = false, list = {} }
+			local function boxClear()
+				for _, b in pairs(boxes.list) do pcall(function() b:Destroy() end) end
+				boxes.list = {}
+				if boxes.gui then boxes.gui:Destroy() boxes.gui = nil end
+			end
+			function U.toolBoxes(on)
+				boxes.on = on and true or false
+				boxes.run = (boxes.run or 0) + 1
+				boxClear()
+				if not boxes.on then return end
+				boxes.gui = hostGui("RVToolBoxes", 5)
+				local my = boxes.run
+				task.spawn(function()
+					while boxes.on and boxes.run == my and alive() do
+						for _, p in ipairs(Players:GetPlayers()) do
+							local tool = p ~= player and p.Character and p.Character:FindFirstChildWhichIsA("Tool")
+							local handle = tool and tool:FindFirstChild("Handle")
+							local b = boxes.list[p]
+							if handle then
+								if not b then
+									b = Instance.new("SelectionBox")
+									b.Color3, b.SurfaceColor3 = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)
+									b.LineThickness, b.SurfaceTransparency = 0.05, 0.8
+									b.Parent = boxes.gui
+									boxes.list[p] = b
+								end
+								b.Adornee = handle
+							elseif b then
+								b:Destroy()
+								boxes.list[p] = nil
+							end
+						end
+						for p, b in pairs(boxes.list) do
+							if not p.Parent then b:Destroy() boxes.list[p] = nil end
+						end
+						task.wait(0.25)
+					end
+				end)
+			end
+			local grab = { on = false }
+			local function take(o)
+				local hum = humOf()
+				if hum and o:IsA("BackpackItem") and o:FindFirstChild("Handle") then pcall(function() hum:EquipTool(o) end) end
+			end
+			function U.grabTools(on)
+				grab.on = on and true or false
+				if grab.conn then grab.conn:Disconnect() grab.conn = nil end
+				if not grab.on then return end
+				for _, o in ipairs(workspace:GetChildren()) do take(o) end
+				grab.conn = workspace.ChildAdded:Connect(function(o) task.wait() take(o) end)
+			end
+			local auto = { drop = false, swing = false }
+			local function autoLoop(kind, gap, act)
+				auto[kind .. "Run"] = (auto[kind .. "Run"] or 0) + 1
+				local my = auto[kind .. "Run"]
+				if not auto[kind] then return end
+				task.spawn(function()
+					while auto[kind] and auto[kind .. "Run"] == my and alive() do
+						local _, ch = humOf()
+						local tool = ch and ch:FindFirstChildWhichIsA("Tool")
+						if tool then pcall(act, tool) end
+						task.wait(gap)
+					end
+				end)
+			end
+			local notifOn = false
+			local function watchDeath(p, ch)

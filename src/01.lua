@@ -61,6 +61,8 @@ local __rvOk,__rvErr=xpcall(function(...)
  5.20 Control Part uses one ON switch; click to fling (body and tool/gear)
  5.20 invis v2, god, showtoolshitbox, grabtools, autodrop, autoswing, killnotif, locate, open <tab>
  5.20 top right black and white notifications
+5.21 chat and AI removed; droptools drops one tool, dropalltools; built-in invisible v2
+5.21 restored commands; any command can become an on-screen button (;button)
  5.19 RV logo behind the shiftlock button removed
  5.17 command bar mini button is on by default
  5.16 all Infinite Yield commands; force third person keeps zoom; catalog avatar preview; universal emotes
@@ -785,7 +787,7 @@ __rvT7_1.ContentProvider = game:GetService("ContentProvider")
 
 -- ===== CONFIG =====
 local CONFIG = {
-	VERSION = "5.20",
+	VERSION = "5.21",
 	KLIPY_PROXY = "", -- Worker address for GIF search (key stays on the server). Empty = CHAT_URL, then the built in key
 	CHAT_URL = "", -- your Cloudflare Worker (rv_chat_worker.js); Global messages are filtered there when set
 	VIDEO_SERVER = "", -- address of your rv_video_server.py, for mp4 links in chat
@@ -1058,7 +1060,7 @@ __rvT1_1.SAVE_FILE = "ucb20ce_" .. tostring(game:GetService("Players").LocalPlay
 __rvT1_1.OLD_FILE = "vcb20ce.json"
 local custom, favs = {}, {}
 local SAVE_KEYS = { "tpDist", "slBtnImg", "slCrossImg", "slCrossPx", "slBtnX", "slBtnY", "muteNotif", "muteSound", "gifFav", "chatNotes", "gifSound", "klipyId", "ppHop", "chatProf", "chatTr", "chatTrTo", "chatFilter", "chessLog", "chessAuto", "favTabs", "tabHist", "tabTime", "tabOrder", "rvTag", "showCC", "newsSeen", "fbSeen", "askOff", "outMig", "onlineNotif", "annSec", "annReply", "tagMine", "hudCX", "promoDay", "modSeen", "chatBlock", "chatBlockId", "chatMuteG", "chatSnd", "chatDmOff", "annrSeen", "hintT0", "flyMode", "ppIgnore", "autoPPMin", "ppEspHl", "liquid", "zeroClose", "zeroSec", "theme", "range", "volSfx", "volClick", "volMusic", "music", "intensity", "sound", "shake", "cinema", "banner", "feedOn", "blur", "random", "mode", "musicCustom", "musicId", "musicSaved", "ytKey", "audPl", "outAuto", "outA", "outB", "outThick", "outAnim", "bgCustom", "bgA", "bgB", "bgRot", "bgTrans", "fbLast", "uiScale", "uiX", "uiY", "lang", "scripts", "execIdx", "notes", "selected", "cat", "kills", "hud", "aura", "daytime", "dayDate", "clock12", "weather", "lastAnn", "autoExec", "watch", "joinNote", "lookHist", "lookSaved", "lookSeen", "scanSpeed", "scanInstant", "autoTr", "scanCrossN", "fov", "grav", "zoomFree", "hopSess", "perf", "afk", "hopMode", "hopMax", "hopLow", "hopRegion", "fullbright", "nofog", "ctp", "ctpMode", "shader", "shMode", "wpAuto", "wp", "fly", "flySpeed", "noclip", "moveOn", "walk", "jump", "infJump", "esp", "espName", "espDist", "espHp", "hudX", "hudY", "uiW", "uiH", "aiProv", "aiModel", "aiUsed", "aiLock", "aiDay", "themePack", "kbOpen", "kbQuick", "kbTest", "kbFly", "macroOn", "targetNotes", "quickItems", "bgImageId", "bgShine", "titleShine", "logoOld", "slOn", "noFall", "themeSet", "monoDone", "accFollow", "themeNote", "chOn", "chStyle", "chCustom", "chSize", "chX", "chY", "chColor", "curOn", "curStyle", "curCustom", "curSize", "curColor", "chPulse", "chSpin", "chRainbow", "curPulse", "curSpin", "curRainbow", "chKind", "chSaved", "curKind", "curSaved", "musicSpeed", "shine", "lastReqSeen", "ccatCustom", "ui" }
-for _, k in ipairs({ "holdGuard", "holdMode", "noFall", "langV", "commSeen", "chatBubble", "tpFx", "tpStyle", "aiCount", "wxLoc", "lastHistSeen", "espCustom", "espCol", "ckMulti", "hk", "peerNote", "tpAfter", "antiFling", "flingReturn", "ccatSaves", "ccatFav", "chatDev", "chatSeen", "chatNotif", "chatGSeen", "exPromoOff", "ccatT", "ccatLast", "ccatAuto", "flingPose", "espIcon", "espHl", "espTeam", "espTeamCol", "animSaved", "flingMode", "thirdPerson", "fpAsk", "geoShare", "cfgAuto", "cfgLast", "emotes", "vkKeys", "vkScale", "quickOn", "fbName", "showcase", "cmdPrefix", "cmdAlias", "presets", "wl", "bl", "wlMode", "antiKick", "akRejoin", "chatSpy", "instPP", "autoPP", "autoPPDist", "ppEsp", "ppEspDist", "antiSit", "renderOn", "renderDist", "invDist", "invClient", "invPct", "afkRender", "modWarn", "dodge", "spyAuto", "skyMode", "skyIds", "polish", "polishAmt", "polishStyle", "polishFuture", "fflList", "fflAuto", "phys", "physThr", "cdZero", "cdWait", "cdMin", "abRec", "abGap", "microFx", "secOpen", "mapScripts", "mapLight", "mapCap", "sbHit", "sbLoop", "sbAnti", "sbHl", "sbView", "sbReset", "sbKill", "sbRemote", "tkSpeed", "sbMethod", "noEquip", "batKey", "hudShift", "dashBg", "foreverCmds", "chalOff" }) do SAVE_KEYS[#SAVE_KEYS + 1] = k end
+for _, k in ipairs({ "holdGuard", "holdMode", "noFall", "langV", "commSeen", "chatBubble", "tpFx", "tpStyle", "aiCount", "wxLoc", "lastHistSeen", "espCustom", "espCol", "ckMulti", "hk", "peerNote", "tpAfter", "antiFling", "flingReturn", "ccatSaves", "ccatFav", "chatDev", "chatSeen", "chatNotif", "chatGSeen", "exPromoOff", "ccatT", "ccatLast", "ccatAuto", "flingPose", "espIcon", "espHl", "espTeam", "espTeamCol", "animSaved", "flingMode", "thirdPerson", "fpAsk", "geoShare", "cfgAuto", "cfgLast", "emotes", "vkKeys", "vkScale", "quickOn", "fbName", "showcase", "cmdPrefix", "cmdAlias", "presets", "wl", "bl", "wlMode", "antiKick", "akRejoin", "chatSpy", "instPP", "autoPP", "autoPPDist", "ppEsp", "ppEspDist", "antiSit", "renderOn", "renderDist", "invDist", "invClient", "invPct", "afkRender", "modWarn", "dodge", "spyAuto", "skyMode", "skyIds", "polish", "polishAmt", "polishStyle", "polishFuture", "fflList", "fflAuto", "phys", "physThr", "cdZero", "cdWait", "cdMin", "abRec", "abGap", "microFx", "secOpen", "mapScripts", "mapLight", "mapCap", "sbHit", "sbLoop", "sbAnti", "sbHl", "sbView", "sbReset", "sbKill", "sbRemote", "tkSpeed", "sbMethod", "noEquip", "batKey", "hudShift", "dashBg", "foreverCmds", "chalOff", "cmdButtons" }) do SAVE_KEYS[#SAVE_KEYS + 1] = k end
 local U -- (filled in later) used by saveCfg for account sync
 function __rvT1_1.cfgTable()
 	local d = { custom = custom, favs = favs }
@@ -5489,22 +5491,3 @@ add("Slash", "{i:sword}", C3(255, 55, 50), function(char, pos, gp)
 	local N = 6
 	for i = 1, N do
 		local ang = (i / N) * PI + R() * 0.4
-		local dir = V3(math.cos(ang), math.sin(ang) * 0.7, (R() - 0.5) * 1.2).Unit
-		local cf = CFrame.lookAt(pos, pos + dir)
-		local core = fxPart(Enum.PartType.Block, V3(0.14, 0.4, 1), white, cf, 0)
-		local glow = fxPart(Enum.PartType.Block, V3(0.7, 1.6, 1), red, cf, 0.4)
-		local halo = fxPart(Enum.PartType.Block, V3(1.4, 3, 1), deep, cf, 0.75)
-		tween(core, 0.1, { Size = V3(0.14, 0.25, 34) })
-		tween(glow, 0.1, { Size = V3(0.7, 1, 34) })
-		tween(halo, 0.12, { Size = V3(1.4, 1.8, 34) })
-		task.delay(0.1, function()
-			for _, o in ipairs({ core, glow, halo }) do tween(o, 0.4, { Transparency = 1 }) end
-		end)
-		sfx(SND_SLASH, 0.5, 1.2 + i * 0.06)
-		flash(red, 0.2, 0.22)
-		punch(6, 0.16)
-		shake(1.6, 0.18)
-		burst(pos, { Color = ColorSequence.new(white, red), Speed = NumberRange.new(30, 65), Lifetime = NumberRange.new(0.3, 0.8) }, 18)
-		for _, p in ipairs(bodyParts(char)) do
-			p.CFrame = p.CFrame + V3((R() - 0.5) * 0.5, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5)
-		end

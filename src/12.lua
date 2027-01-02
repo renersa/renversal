@@ -1,76 +1,3 @@
-  end)
-  reg("shlowest", "Serverhop to server with FEWEST players", "", function()
-    if type(_G._shHop) == "function" then
-      _G._shHop("lowest")
-    else
-      _nvL.notify("Serverhop", "Panel not ready yet ,  try again in a moment")
-    end
-  end)
-  do
-    local fg = { running = false }
-    function fg.panel()
-      if fg.pnl and fg.pnl.Parent then
-        return fg.pnl
-      end
-      local Pk = _cs.nvPop
-      local W, H = 320, 380
-      local pnl = makeFloatingPanel(W, H, 0.5, 0.45)
-      pnl.Name = "FriendGroupsPanel"
-      local bar = makePanelTitleBar(pnl, "FRIEND GROUPS", function()
-        pnl.Visible = false
-      end)
-      if _cs and _cs.makePanelDraggable then
-        _cs.makePanelDraggable(pnl, bar)
-      end
-      local head = Pk.group(pnl, 18, 50, W - 36, 52)
-      Pk.tile(head, "people", 11, 11, Pk.TINT.gray)
-      fg.title = Pk.text(
-        head,
-        "Looking for friends",
-        Enum.Font.GothamBold,
-        13,
-        C.TEXT,
-        52,
-        9,
-        W - 36 - 64,
-        16
-      )
-      fg.status =
-        Pk.text(head, "Starting", Enum.Font.GothamMedium, 11, Pk.SUBTLE, 52, 27, W - 36 - 64, 14)
-      local list = createInstance(
-        "ScrollingFrame",
-        {
-          Parent = pnl,
-          Name = "Groups",
-          BackgroundTransparency = 1,
-          BorderSizePixel = 0,
-          ZIndex = 152,
-          Position = UDim2.fromOffset(18, 112),
-          Size = UDim2.new(1, -36, 1, -126),
-          ScrollBarThickness = 0,
-          CanvasSize = UDim2.new(),
-        }
-      )
-      pcall(function()
-        list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-      end)
-      local layout = createInstance(
-        "UIListLayout",
-        { Parent = list, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }
-      )
-      fg.pnl, fg.list, fg.W = pnl, list, W
-      pcall(function()
-        _nvL.applyThemeTo(pnl)
-      end)
-      return pnl
-    end
-    function fg.clear()
-      for _, c in fg.list:GetChildren() do
-        if c:IsA("GuiObject") then
-          c:Destroy()
-        end
-      end
-    end
     function fg.card(n, group)
       local Pk = _cs.nvPop
       local w = fg.W - 36
@@ -9686,7 +9613,11 @@ debug|||Infinite Yield command
 			U.runCmd(line)
 		end
 		cmdBox.FocusLost:Connect(function(enter) if enter then sendCmd() end end)
-		cmdBox.Size = UDim2.new(1, -196, 1, 0)
+		cmdBox.Size = UDim2.new(1, -266, 1, 0)
+		cmdBar.Size = UDim2.fromOffset(430, 42)
+		local cmdPin = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -162, 0.5, 0), Size = UDim2.fromOffset(62, 26), BackgroundColor3 = SURF2, Text = "Button", Font = FONTK, TextSize = 11, TextColor3 = TXT, AutoButtonColor = true, ZIndex = 71 }, cmdBar)
+		corner(cmdPin, 13)
+		cmdPin.MouseButton1Click:Connect(function() click() if U.addCmdButton(cmdBox.Text) then cmdBox.Text = "" closeCmd() end end)
 		local cmdKeep = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -92, 0.5, 0), Size = UDim2.fromOffset(64, 26), BackgroundColor3 = SURF2, Text = "Forever", Font = FONTK, TextSize = 11, TextColor3 = TXT, AutoButtonColor = true, ZIndex = 71 }, cmdBar)
 		corner(cmdKeep, 13)
 		cmdKeep.MouseButton1Click:Connect(function() click() if U.foreverToggle(cmdBox.Text) then cmdBox.Text = "" end end)
@@ -9835,9 +9766,15 @@ debug|||Infinite Yield command
 							local typed = line.Text:match("^(%S+)") == c.name and line.Text or c.name
 							if U.foreverToggle(typed) then paintKeep() end
 						end)
-						local n = lab(b, c.usage, 12, FONTB, TXT, UDim2.fromOffset(10, 3), UDim2.new(1, -82, 0, 16))
+						local pin = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -74, 0.5, 0), Size = UDim2.fromOffset(56, 24), BackgroundColor3 = SURF2, Text = "Button", Font = FONTB, TextSize = 10, TextColor3 = TXT, AutoButtonColor = true, ZIndex = 84 }, b)
+						corner(pin, 12)
+						pin.MouseButton1Click:Connect(function()
+							click()
+							U.addCmdButton(line.Text:match("^(%S+)") == c.name and line.Text or c.name)
+						end)
+						local n = lab(b, c.usage, 12, FONTB, TXT, UDim2.fromOffset(10, 3), UDim2.new(1, -146, 0, 16))
 						n.ZIndex, n.TextTruncate = 83, Enum.TextTruncate.AtEnd
-						local d = lab(b, c.desc, 10, FONT, DIM, UDim2.fromOffset(10, 19), UDim2.new(1, -82, 0, 14))
+						local d = lab(b, c.desc, 10, FONT, DIM, UDim2.fromOffset(10, 19), UDim2.new(1, -146, 0, 14))
 						d.ZIndex, d.TextTruncate = 83, Enum.TextTruncate.AtEnd
 						b.MouseButton1Click:Connect(function() click() line.Text = c.name .. " " end)
 						if i % 25 == 0 then task.wait() end

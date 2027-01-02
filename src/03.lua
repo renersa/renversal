@@ -1,3 +1,45 @@
+		return "if not game:IsLoaded() then game.Loaded:Wait() end if game.PlaceId == " .. tostring(tonumber(pid) or PLACE) .. " then " .. (auto and "getgenv().aucb20ce54=true " or "") .. body .. " end"
+	end
+	function U.autoLoader() return U.selfLoader(PLACE, true) end
+	function U.autoApply()
+		local ld = U.autoLoader()
+		-- clean up old autoexec files: the script must not run in all games (anti-cheat risk)
+		if delfile and isfile then
+			for _, p in ipairs(__rvT1_2.AUTO_PATHS) do pcall(function() if isfile(p) then delfile(p) end end) end
+		end
+		if not ld then return false, "nourl" end
+		if state.autoExec and queue_on_teleport then pcall(queue_on_teleport, ld) end
+		return true
+	end
+	-- prompt Yes/No di kanan atas
+	local promptGui
+	function U.prompt(title, text, onYes, onNo, secs)
+		secs = secs or 10
+		pcall(function()
+			if promptGui then promptGui:Destroy() end
+			local ok, parent = pcall(function() return gethui() end)
+			if not ok or typeof(parent) ~= "Instance" then parent = player:WaitForChild("PlayerGui") end
+			local g = Instance.new("ScreenGui")
+			g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder = ".pcb20ce", false, true, 1002
+			g.Parent = parent
+			promptGui = g
+			local f = Instance.new("Frame")
+			f.AnchorPoint, f.Position, f.Size = Vector2.new(1, 0), UDim2.new(1.5, 0, 0, 18), UDim2.fromOffset(300, 118)
+			f.BackgroundColor3, f.BorderSizePixel, f.ClipsDescendants = WHITE, 0, true
+			f.Parent = g
+			Instance.new("UICorner", f).CornerRadius = UDim.new(0, 14)
+			local st = Instance.new("UIStroke", f)
+			st.Color, st.Thickness, st.Transparency = WHITE, 1, 0.75
+			local gr = Instance.new("UIGradient", f)
+			gr.Rotation = 90
+			gr.Color = ColorSequence.new(C3(36, 36, 40), C3(9, 9, 11))
+			local function tl(txt, y, h, size, font, col)
+				local l = Instance.new("TextLabel")
+				l.BackgroundTransparency, l.Font, l.TextSize, l.TextColor3 = 1, font, size, col
+				l.Text, l.Position, l.Size = txt, UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, h)
+				l.TextXAlignment, l.TextWrapped, l.TextYAlignment = Enum.TextXAlignment.Left, true, Enum.TextYAlignment.Top
+				l.Parent = f
+			end
 			tl(string.upper(title), 8, 18, 13, Enum.Font.GothamBlack, WHITE)
 			tl(text, 28, 38, 14, Enum.Font.GothamMedium, WHITE)
 			local done = false
@@ -8886,184 +8928,3 @@ function C.particles(parent, count)
 		local f = new("Frame", { Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, ZIndex = 1, Parent = layer })
 		corner(f, 4)
 		C.bind(f, "BackgroundColor3", "rim")
-		ps[i] = { f = f, x = (i * 0.6180339) % 1, y = (i * 0.3819660 + 0.2) % 1, sp = 0.012 + (i % 4) * 0.006, ph = 1 + (i % 5) * 0.7, dr = (i % 2 == 0) and 0.004 or -0.004 }
-	end
-	C.addTicker(function(dt)
-		if layer.Parent == nil then
-			return false
-		end
-		if not layer.Visible or C.reduceMotion or C.anyOpen == false then
-			return true
-		end
-		for _, p in ipairs(ps) do
-			p.y = p.y - p.sp * dt
-			p.x = p.x + p.dr * dt
-			if p.y < -0.02 then
-				p.y, p.x = 1.02, (p.x * 7.13) % 1
-			end
-			if p.x < 0 then
-				p.x = p.x + 1
-			elseif p.x > 1 then
-				p.x = p.x - 1
-			end
-			p.f.Position = UDim2.fromScale(p.x, p.y)
-			p.f.BackgroundTransparency = 0.82 + 0.1 * (0.5 + 0.5 * math.sin(C.time * p.ph))
-		end
-		return true
-	end)
-	return layer
-end
-
---- expanding touch/click ripple inside a button (button should have ClipsDescendants)
-function C.ripple(btn, x, y)
-	if C.reduceMotion then
-		return
-	end
-	local ap, as = btn.AbsolutePosition, btn.AbsoluteSize
-	local s = C.uiScale or 1
-	local d = math.min(math.max(as.X, as.Y) / s * 1.6, 180)
-	local r = new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset((x - ap.X) / s, (y - ap.Y) / s),
-		Size = UDim2.fromOffset(4, 4),
-		BackgroundColor3 = C.theme.text,
-		BackgroundTransparency = 0.82,
-		ZIndex = 5,
-		Parent = btn,
-	})
-	corner(r, d)
-	C.tween(r, { Size = UDim2.fromOffset(d, d), BackgroundTransparency = 1 }, 0.5)
-	task.delay(0.55, function()
-		pcall(function()
-			r:Destroy()
-		end)
-	end)
-end
-
----------------------------------------------------------------- icons
--- Lucide sprites (lucide-roblox, 48px cells), taken from the user's own RenVersal / BobHeadDown sources
-local SPRITES = {
-["skip-forward"]={16898613777,98,820},
-["skip-back"]={16898613777,147,771},
-["shuffle"]={16898613777,257,869},
-["repeat"]={16898613699,820,710},
-["repeat-1"]={16898613699,918,612},
-["list-plus"]={16898613509,661,967},
-["list-music"]={16898613509,771,857},
-["volume-2"]={16898613869,771,808},
-["volume-x"]={16898613869,710,869},
-["minimize-2"]={16898613613,967,0},
-["maximize-2"]={16898613613,820,514},
-["headphones"]={16898613509,306,869},
-["audio-lines"]={16898612629,355,967},
-["mic-vocal"]={16898613613,869,563},
-["message-circle"]={16898613613,563,820},
-["bot"]={16898612819,869,98},
-["gauge"]={16898613353,771,955},
-["timer"]={16898613869,918,0},
-["disc-3"]={16898613044,771,857},
-["music-2"]={16898613613,404,869},
-["ellipsis"]={16898613353,771,49},
-["book-open"]={16898612819,820,355},
-["x-circle"]={16898613869,771,955},
-["circle-help"]={16898613044,820,257},
-	["anchor"] = { 16898612629, 306, 869 },
-	["apple"] = { 16898612629, 563, 869 },
-	["arrow-left"] = { 16898612629, 98, 918 },
-	["arrow-right"] = { 16898612629, 453, 820 },
-	["battery"] = { 16898612629, 967, 857 },
-	["battery-charging"] = { 16898612629, 771, 955 },
-	["battery-full"] = { 16898612629, 967, 808 },
-	["battery-low"] = { 16898612629, 918, 857 },
-	["battery-medium"] = { 16898612629, 869, 906 },
-	["battery-warning"] = { 16898612629, 820, 955 },
-	["bird"] = { 16898612819, 869, 0 },
-	["bomb"] = { 16898612819, 257, 869 },
-	["building-2"] = { 16898612819, 967, 514 },
-	["check"] = { 16898612819, 710, 869 },
-	["cherry"] = { 16898612819, 612, 967 },
-	["chevron-down"] = { 16898612819, 196, 918 },
-	["chevron-right"] = { 16898612819, 869, 759 },
-	["chevron-up"] = { 16898612819, 710, 918 },
-	["circle-check"] = { 16898612819, 869, 955 },
-	["circle-dot"] = { 16898613044, 514, 771 },
-	["citrus"] = { 16898613044, 306, 820 },
-	["cloud-snow"] = { 16898613044, 98, 869 },
-	["coins"] = { 16898613044, 869, 612 },
-	["copy"] = { 16898613044, 918, 612 },
-	["crosshair"] = { 16898613044, 453, 869 },
-	["diamond"] = { 16898613044, 196, 918 },
-	["dot"] = { 16898613044, 918, 808 },
-	["droplet"] = { 16898613044, 820, 955 },
-	["eye"] = { 16898613353, 771, 563 },
-	["fast-forward"] = { 16898613353, 820, 49 },
-	["feather"] = { 16898613353, 771, 98 },
-	["flame"] = { 16898613353, 967, 306 },
-	["flower"] = { 16898613353, 820, 710 },
-	["flower-2"] = { 16898613353, 869, 661 },
-	["gamepad-2"] = { 16898613353, 710, 967 },
-	["gem"] = { 16898613353, 918, 857 },
-	["ghost"] = { 16898613353, 869, 906 },
-	["globe"] = { 16898613509, 771, 563 },
-	["grape"] = { 16898613509, 820, 49 },
-	["hammer"] = { 16898613509, 306, 820 },
-	["hand"] = { 16898613509, 563, 820 },
-	["heart"] = { 16898613509, 661, 771 },
-	["home"] = { 16898613509, 820, 147 },
-	["info"] = { 16898613509, 612, 869 },
-	["laptop"] = { 16898613509, 563, 967 },
-	["layout-grid"] = { 16898613509, 918, 404 },
-	["loader-circle"] = { 16898613509, 771, 906 },
-	["lock"] = { 16898613509, 918, 857 },
-	["lock-open"] = { 16898613509, 967, 808 },
-	["map-pin"] = { 16898613613, 820, 257 },
-	["minus"] = { 16898613613, 771, 196 },
-	["moon"] = { 16898613613, 306, 918 },
-	["mountain"] = { 16898613613, 869, 612 },
-	["move"] = { 16898613613, 453, 820 },
-	["music"] = { 16898613613, 967, 563 },
-	["orbit"] = { 16898613613, 967, 612 },
-	["package"] = { 16898613613, 918, 196 },
-	["palette"] = { 16898613613, 453, 918 },
-	["party-popper"] = { 16898613613, 918, 955 },
-	["pause"] = { 16898613699, 0, 771 },
-	["pin"] = { 16898613699, 918, 0 },
-	["play"] = { 16898613699, 918, 257 },
-	["plug-zap"] = { 16898613699, 771, 404 },
-	["plus"] = { 16898613699, 257, 918 },
-	["radiation"] = { 16898613699, 771, 453 },
-	["refresh-cw"] = { 16898613699, 404, 869 },
-	["rocket"] = { 16898613699, 918, 147 },
-	["satellite"] = { 16898613699, 147, 967 },
-	["save"] = { 16898613699, 918, 453 },
-	["scan-search"] = { 16898613699, 710, 918 },
-	["search"] = { 16898613699, 918, 857 },
-	["server"] = { 16898613777, 771, 0 },
-	["settings"] = { 16898613777, 771, 257 },
-	["shirt"] = { 16898613777, 98, 771 },
-	["shopping-bag"] = { 16898613777, 49, 820 },
-	["shopping-cart"] = { 16898613777, 869, 257 },
-	["skull"] = { 16898613777, 49, 869 },
-	["sliders-horizontal"] = { 16898613777, 820, 355 },
-	["sparkle"] = { 16898613777, 967, 0 },
-	["sparkles"] = { 16898613777, 918, 49 },
-	["square"] = { 16898613777, 869, 710 },
-	["square-check"] = { 16898613777, 563, 918 },
-	["star"] = { 16898613777, 967, 147 },
-	["star-off"] = { 16898613777, 612, 967 },
-	["sun"] = { 16898613777, 967, 453 },
-	["sword"] = { 16898613777, 710, 967 },
-	["thumbs-up"] = { 16898613869, 771, 355 },
-	["tornado"] = { 16898613869, 771, 147 },
-	["trash-2"] = { 16898613869, 257, 918 },
-	["triangle-alert"] = { 16898613869, 967, 0 },
-	["tv"] = { 16898613869, 98, 869 },
-	["users"] = { 16898613869, 967, 98 },
-	["wand-sparkles"] = { 16898613869, 453, 918 },
-	["waves"] = { 16898613869, 820, 808 },
-	["wind"] = { 16898613869, 820, 857 },
-	["x"] = { 16898613869, 869, 906 },
-	["zap"] = { 16898613869, 918, 906 },
-}
-C.SPRITES = SPRITES
-

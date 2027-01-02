@@ -1,3 +1,190 @@
+					if math.abs(im.ImageTransparency - target) > 0.01 then
+						TweenService:Create(im, TweenInfo.new(2.5, Enum.EasingStyle.Sine), { ImageTransparency = target }):Play()
+					end
+				end
+			end
+			local on = state.weather ~= false and WX.ok
+			wBox.Visible, wLbl.Visible = on, on
+			if on then
+				drawWx(wBox, WX.code, WX.isDay)
+				wLbl.Text = string.format("%d\u{00B0}C", math.floor(WX.temp + 0.5))
+			end
+		end
+		local function jget(url)
+			local body
+			pcall(function() body = __rvT1_1.get(url) end)
+			if not body then
+				local rq = httpReq()
+				if rq then
+					local ok, r = pcall(rq, { Url = url, Method = "GET" })
+					if ok and type(r) == "table" and type(r.Body) == "string" then body = r.Body end
+				end
+			end
+			if not body then return nil end
+			local ok, d = pcall(function() return HttpService:JSONDecode(body) end)
+			if ok and type(d) == "table" then return d end
+		end
+		local function kmBetween(a1, o1, a2, o2)
+			local r = math.rad
+			local x = math.sin(r(a2 - a1) / 2) ^ 2 + math.cos(r(a1)) * math.cos(r(a2)) * math.sin(r(o2 - o1) / 2) ^ 2
+			return 12742 * math.asin(math.min(1, math.sqrt(x)))
+		end
+		-- accurate location: several IP providers are called in parallel, then the cluster of mutually close points is taken (consensus)
+		function U.geoLocate()
+			local pts, done = {}, 0
+			local function add(lat, lon, city, src)
+				lat, lon = tonumber(lat), tonumber(lon)
+				if lat and lon and (lat ~= 0 or lon ~= 0) then pts[#pts + 1] = { lat = lat, lon = lon, city = city, src = src } end
+			end
+			local srcs = {
+				function() local d = jget("http://ip-api.com/json/?fields=status,lat,lon,city") if d and d.status == "success" then add(d.lat, d.lon, d.city, "ip-api") end end,
+				function() local d = jget("https://ipwho.is/") if d and d.success ~= false then add(d.latitude, d.longitude, d.city, "ipwho.is") end end,
+				function() local d = jget("https://get.geojs.io/v1/ip/geo.json") if d then add(d.latitude, d.longitude, d.city, "geojs") end end,
+				function() local d = jget("https://ipapi.co/json/") if d then add(d.latitude, d.longitude, d.city, "ipapi.co") end end,
+			}
+			for _, f in ipairs(srcs) do task.spawn(function() pcall(f) done += 1 end) end
+			local t0 = os.clock()
+			while done < #srcs and os.clock() - t0 < 7 do task.wait(0.1) end
+			if #pts == 0 then return nil end
+			local bestI, bestN = 1, -1
+			for i, a in ipairs(pts) do
+				local n = 0
+				for _, b in ipairs(pts) do if kmBetween(a.lat, a.lon, b.lat, b.lon) <= 60 then n += 1 end end
+				if n > bestN then bestI, bestN = i, n end
+			end
+			local c, sl, so, spread = {}, 0, 0, 0
+			for _, b in ipairs(pts) do
+				if kmBetween(pts[bestI].lat, pts[bestI].lon, b.lat, b.lon) <= 60 then
+					c[#c + 1] = b sl += b.lat so += b.lon
+					spread = math.max(spread, kmBetween(pts[bestI].lat, pts[bestI].lon, b.lat, b.lon))
+				end
+			end
+			local city
+			for _, b in ipairs(c) do if b.city and b.city ~= "" then city = b.city break end end
+			return { lat = sl / #c, lon = so / #c, city = city, n = #c, total = #pts, spread = spread }
+		end
+		local function fetchWx()
+			local lat, lon, city = WX.lat, WX.lon, WX.city
+			if type(state.wxLoc) == "table" and tonumber(state.wxLoc.lat) then
+				lat, lon, city = tonumber(state.wxLoc.lat), tonumber(state.wxLoc.lon), state.wxLoc.name
+				WX.pinned = true
+			else
+				WX.pinned = false
+				if not lat then
+					local g = U.geoLocate()
+					if g then lat, lon, city = g.lat, g.lon, g.city WX.geo = g end
+				end
+			end
+			if not lat then return false end
+			WX.lat, WX.lon, WX.city = lat, lon, city
+			local d = jget(string.format("https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m&daily=sunrise,sunset&forecast_days=1&timezone=auto", lat, lon))
+			local c = d and d.current
+			if not (c and c.temperature_2m) then return false end
+			WX.temp, WX.code, WX.isDay, WX.hum, WX.wind, WX.t = c.temperature_2m, c.weather_code, c.is_day, c.relative_humidity_2m, c.wind_speed_10m, os.time()
+			pcall(function()
+				local function hr(str) local hh, mm = tostring(str):match("T(%d+):(%d+)") return hh and (tonumber(hh) + tonumber(mm) / 60) end
+				WX.sr, WX.ss = hr(d.daily.sunrise[1]), hr(d.daily.sunset[1])
+				if d.utc_offset_seconds then
+					local dev = os.difftime(os.time(), os.time(os.date("!*t")))
+					WX.tzDiff = math.abs(dev - d.utc_offset_seconds) / 3600
+				end
+			end)
+			WX.ok = true
+			return true
+		end
+		-- press & hold the icon (or pill) = show time name & weather
+		do
+			local tip = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = BG, BackgroundTransparency = 0.1, Visible = false, ZIndex = 20 }, gui)
+			corner(tip, 11)
+			mk("UIStroke", { Color = WHITE, Transparency = 0.8, Thickness = 1 }, tip)
+			mk("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, tip)
+			local tl = mk("TextLabel", { Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Text = "", Font = FONTK, TextSize = 11, TextColor3 = TXT, ZIndex = 21 }, tip)
+			local function period(h)
+				local id = curLang == 2
+				if h >= 20 or h < 5 then return id and "Night" or "Night"
+				elseif h < 10 then return id and "Pagi" or "Morning"
+				elseif h < 15 then return id and "Siang" or "Day"
+				elseif h < 18 then return id and "Sore" or "Afternoon" end
+				return id and "Senja" or "Dusk"
+			end
+			local function wxName(c)
+				local id = curLang == 2
+				if c == nil then return "" end
+				if c == 0 then return id and "Cerah" or "Clear"
+				elseif c <= 2 then return id and "Cerah berawan" or "Partly cloudy"
+				elseif c == 3 then return id and "Mendung" or "Overcast"
+				elseif c == 45 or c == 48 then return id and "Berkabut" or "Fog"
+				elseif (c >= 51 and c <= 67) or (c >= 80 and c <= 82) then return id and "Rain" or "Rain"
+				elseif (c >= 71 and c <= 77) or c == 85 or c == 86 then return id and "Snow" or "Snow"
+				elseif c >= 95 then return id and "Badai petir" or "Thunderstorm" end
+				return ""
+			end
+			local gen = 0
+			local function showTip()
+				local h = U.effHour()
+				local txt = period(h)
+				if state.weather ~= false and WX.ok then
+					txt = txt .. "  \u{2022}  " .. wxName(WX.code) .. "  " .. math.floor(WX.temp + 0.5) .. "\u{00B0}C"
+					if WX.hum then txt = txt .. "  \u{2022}  " .. math.floor(WX.hum) .. "%" end
+					if WX.city then txt = txt .. "  \u{2022}  " .. tostring(WX.city) end
+				end
+				tl.Text = txt
+				tip.Position = UDim2.fromOffset(day.AbsolutePosition.X + day.AbsoluteSize.X / 2, day.AbsolutePosition.Y + day.AbsoluteSize.Y + 6)
+				tip.Visible = true
+			end
+			day.MouseButton1Down:Connect(function()
+				gen += 1
+				local my = gen
+				task.delay(0.35, function()
+					if gen == my and day.Parent then U.dayHeld = true showTip() end
+				end)
+			end)
+			day.MouseButton1Up:Connect(function()
+				gen += 1
+				if tip.Visible then task.delay(2.2, function() tip.Visible = false end) end
+				task.delay(0.15, function() U.dayHeld = false end)
+			end)
+			day.MouseLeave:Connect(function() gen += 1 end)
+		end
+		U.wxRefresh = function(force)
+			if force then task.spawn(function() if state.weather ~= false then fetchWx() end paintAll() end) else paintAll() end
+		end
+		task.spawn(function()
+			paintAll()
+			while alive() do
+				if state.weather ~= false and (not WX.t or os.time() - WX.t > 900) then fetchWx() end
+				paintAll()
+				task.wait(20)
+			end
+		end)
+	end)()
+	U.placeHud = function()
+		hud.Position = UDim2.new(0.5, state.hudX, 0, 6 + state.hudY + (state.daytime and 28 or 0))
+		day.Position = UDim2.new(0.5, state.hudX, 0, 6 + state.hudY)
+		day.Visible = state.daytime
+	end
+	do
+		local MONTHLOC = { "en-us", "id-id", "es-es", "pt-br", "fr-fr", "de-de", "ru-ru", "tr-tr", "vi-vn" }
+		local lastSec, lastMode, lastLang, lastClk = -1, nil, nil, nil
+		local function dayRefresh(force)
+			local now = os.time()
+			if not force and now == lastSec and lastMode == state.dayDate and lastLang == curLang and lastClk == state.clock12 then return end
+			lastSec, lastMode, lastLang = now, state.dayDate, curLang
+			lastClk = state.clock12
+			local ok = pcall(function()
+				if state.dayDate then
+					local dt = DateTime.fromUnixTimestamp(now)
+					local loc = MONTHLOC[curLang] or "en-us"
+					dayL.Text = dt:FormatLocalTime("YYYY", loc) .. "  \u{00B7}  " .. dt:FormatLocalTime("MMMM", loc) .. "  \u{00B7}  " .. dt:FormatLocalTime("DD", loc)
+				else
+					local t = os.date("*t", now)
+					if state.clock12 ~= false then
+						local h12 = t.hour % 12
+						if h12 == 0 then h12 = 12 end
+						dayL.Text = string.format('%02d<font color="#8A94A6">:</font>%02d<font color="#8A94A6">:</font>%02d <font color="#8A94A6" size="10">%s</font>', h12, t.min, t.sec, t.hour < 12 and "AM" or "PM")
+					else
+						dayL.Text = string.format('%02d<font color="#8A94A6">:</font>%02d<font color="#8A94A6">:</font>%02d', t.hour, t.min, t.sec)
+					end
 				end
 			end)
 			if not ok then dayL.Text = os.date("%H:%M:%S", now) end
@@ -2766,7 +2953,7 @@
 	-- ===== TOOLS: kalkulator, tic tac toe, executor =====
 	function __rvT1_3.__buildTools()
 		local __rvT7_4={} local __rvT6_4={} local __rvT5_4={} local __rvT4_4={} local __rvT3_4={} local __rvT2_4={} local __rvT1_4={} pageTools = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, body)
-		__rvT2_4.TOOLS = { "Calculator", "Tic Tac Toe", "Reaction", "Memory", "RPS", "Guess Number", "Simon", "Arena", "Whack", "Executor", "Search script", "Notes", "Timer", "Info", "Chat", "Players", "Fast", "UI Detector", "AI", "Translate", "Weather", "Images", "Video", "YouTube", "Fling", "Animation", "Macro", "ESP Part", "Control Part", "Seat Bring", "Combat", "Annoy", "Extras", "Stress Test", "Moveset", "Chess" }
+		__rvT2_4.TOOLS = { "Calculator", "Tic Tac Toe", "Reaction", "Memory", "RPS", "Guess Number", "Simon", "Arena", "Whack", "Executor", "Search script", "Notes", "Timer", "Info", "Players", "Fast", "UI Detector", "Translate", "Weather", "Images", "Video", "YouTube", "Fling", "Animation", "Macro", "ESP Part", "Control Part", "Seat Bring", "Combat", "Annoy", "Extras", "Stress Test", "Moveset", "Chess" }
 		local function say(t) if U.note then U.note(t) end end
 		local tPages, tPills, tCur = {}, {}, "Calculator"
 		function __rvT2_4.styleTools()
@@ -2835,8 +3022,8 @@
 				{ "All", nil },
 				{ "Mini games", { "Tic Tac Toe", "Reaction", "Memory", "RPS", "Guess Number", "Simon", "Arena", "Whack", "Calculator", "Chess" } },
 				{ "Troll", { "Fling", "Annoy", "Extras", "Animation", "Moveset", "Control Part", "Seat Bring" } },
-				{ "Utility", { "Weather", "Calculator", "Executor", "Search script", "Notes", "Timer", "Info", "Fast", "UI Detector", "AI", "Translate", "Macro", "Stress Test" } },
-				{ "Social", { "Chat", "Players", "Arena" } },
+				{ "Utility", { "Weather", "Calculator", "Executor", "Search script", "Notes", "Timer", "Info", "Fast", "UI Detector", "Translate", "Macro", "Stress Test" } },
+				{ "Social", { "Players", "Arena" } },
 				{ "Media", { "Images", "Video", "YouTube" } },
 				{ "World", { "ESP Part", "Macro", "Extras", "Players" } },
 			}
@@ -6928,201 +7115,3 @@
 			if not pg then return end
 			local GuiService = game:GetService("GuiService")
 			local NS = game:GetService("NetworkClient")
-			local sc2 = mk("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, pg)
-			mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sc2)
-			local ord = 0
-			local X = { stealth = true }
-			local function say(t) if U.note then U.note(t) end end
-			local function myP()
-				local c = player.Character
-				local h = c and c:FindFirstChildOfClass("Humanoid")
-				return c, h, h and h.RootPart
-			end
-			local function row(title, desc, boxText, boxPh)
-				ord += 1
-				local f = mk("Frame", { Size = UDim2.new(1, -6, 0, boxText and 68 or 54), BackgroundColor3 = SURF, LayoutOrder = ord }, sc2)
-				corner(f, 10)
-				lab(f, title, 12, Enum.Font.GothamBlack, TXT, UDim2.fromOffset(10, 6), UDim2.new(1, -96, 0, 16))
-				local d = lab(f, desc, 9, Enum.Font.GothamMedium, DIM, UDim2.fromOffset(10, 24), UDim2.new(1, -96, 0, 36))
-				d.TextWrapped = true d.TextYAlignment = Enum.TextYAlignment.Top
-				local tg = mk("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(74, 26), BackgroundColor3 = SURF2, Text = "OFF", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = TXT, AutoButtonColor = false }, f)
-				corner(tg, 8)
-				local box
-				if boxText then
-					box = mk("TextBox", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 38), Size = UDim2.fromOffset(74, 24), BackgroundColor3 = SURF2, Text = boxText, PlaceholderText = boxPh or "", PlaceholderColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = TXT, ClearTextOnFocus = false }, f)
-					corner(box, 8)
-				end
-				local function paint(on)
-					tg.Text = on and "ON" or "OFF"
-					tg.BackgroundColor3, tg.TextColor3 = on and TXT or SURF2, on and INK or TXT
-				end
-				return tg, box, paint, f
-			end
-			local function num(box, lo, hi, dflt)
-				local v = tonumber(box and box.Text) or dflt
-				return math.clamp(v, lo, hi)
-			end
-
-			-- ===== Stealth =====
-			do
-				local tg, _, paint = row("Stealth mode", "Conservative limits to lower anti-cheat risk (smaller values, short bursts, auto-off on kick / teleport). Recommended ON.")
-				paint(true)
-				tg.MouseButton1Click:Connect(function() click() X.stealth = not X.stealth paint(X.stealth) end)
-			end
-
-			-- ===== Freecam =====
-			do
-				local tg, box, paint, f = row("Freecam", "Free camera: joystick / WASD to fly, drag to look, E / Q (or buttons) up / down. Your character stays put. Local only.", "30", "speed")
-				local FC = { on = false, up = 0, yaw = 0, pitch = 0 }
-				local saved, conns = {}, {}
-				local function stopFC()
-					if not FC.on then return end
-					FC.on = false
-					pcall(function() RunService:UnbindFromRenderStep("rvFreecam") end)
-					for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-					conns = {}
-					local cam = workspace.CurrentCamera
-					local c, h = myP()
-					if h then
-						pcall(function() h.WalkSpeed = saved.ws or 16 h.JumpPower = saved.jp or 50 h.JumpHeight = saved.jh or 7.2 end)
-						if cam then cam.CameraSubject = h end
-					end
-					if cam then cam.CameraType = Enum.CameraType.Custom end
-					paint(false)
-				end
-				local function startFC()
-					local cam = workspace.CurrentCamera
-					local c, h = myP()
-					if FC.on or not cam then return end
-					FC.on = true
-					local ex, ey = cam.CFrame:ToEulerAnglesYXZ()
-					FC.pitch, FC.yaw, FC.pos = ex, ey, cam.CFrame.Position
-					if h then saved.ws, saved.jp, saved.jh = h.WalkSpeed, h.JumpPower, h.JumpHeight h.WalkSpeed = 0 h.JumpPower = 0 h.JumpHeight = 0 end
-					cam.CameraType = Enum.CameraType.Scriptable
-					conns[#conns + 1] = UserInputService.InputChanged:Connect(function(input, gp)
-						local look
-						if input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
-							look = Vector2.new(input.Delta.X, input.Delta.Y)
-						elseif input.UserInputType == Enum.UserInputType.Touch and not gp and input.Position.X > cam.ViewportSize.X * 0.4 then
-							look = Vector2.new(input.Delta.X, input.Delta.Y)
-						end
-						if look then
-							FC.yaw -= look.X * 0.005
-							FC.pitch = math.clamp(FC.pitch - look.Y * 0.005, -1.5, 1.5)
-						end
-					end)
-					conns[#conns + 1] = UserInputService.InputBegan:Connect(function(input, gp)
-						if gp then return end
-						if input.KeyCode == Enum.KeyCode.E then FC.up = 1 elseif input.KeyCode == Enum.KeyCode.Q then FC.up = -1 end
-					end)
-					conns[#conns + 1] = UserInputService.InputEnded:Connect(function(input)
-						if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.Q then FC.up = 0 end
-					end)
-					RunService:BindToRenderStep("rvFreecam", Enum.RenderPriority.Camera.Value + 1, function(dt)
-						local c2, h2 = myP()
-						local cam2 = workspace.CurrentCamera
-						if not cam2 then return end
-						cam2.CameraType = Enum.CameraType.Scriptable
-						local rot = CFrame.fromEulerAnglesYXZ(FC.pitch, FC.yaw, 0)
-						local md = h2 and h2.MoveDirection or Vector3.zero
-						local sp = num(box, 2, 400, 30) * (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and 3 or 1)
-						FC.pos += (md * sp + Vector3.new(0, FC.up * sp, 0)) * dt
-						cam2.CFrame = CFrame.new(FC.pos) * rot
-						if h2 then h2.WalkSpeed = 0 end
-					end)
-					paint(true)
-				end
-				-- up / down buttons (mobile)
-				for i, d in ipairs({ { "UP", 1 }, { "DN", -1 } }) do
-					local b = mk("TextButton", { Position = UDim2.fromOffset(10 + (i - 1) * 44, 40), Size = UDim2.fromOffset(40, 22), BackgroundColor3 = SURF2, Text = d[1], Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = TXT, AutoButtonColor = false }, f)
-					corner(b, 7)
-					b.MouseButton1Down:Connect(function() FC.up = d[2] end)
-					b.MouseButton1Up:Connect(function() FC.up = 0 end)
-					b.MouseLeave:Connect(function() if FC.up == d[2] then FC.up = 0 end end)
-				end
-				tg.MouseButton1Click:Connect(function() click() if FC.on then stopFC() else startFC() end end)
-				bind(player.CharacterAdded, function() if FC.on then task.delay(0.5, function() local c, h = myP() if h and FC.on then saved.ws, saved.jp, saved.jh = 16, 50, 7.2 end end) end end)
-				U.freecamStop = stopFC
-			end
-
-			-- ===== Hitbox expander (local: only visual on our side, the server doesn't change) =====
-			do
-				local tg, box, paint = row("Hitbox expander", "Enlarges other players' root part on YOUR screen only (helps with client-side hit checks). Teammates skipped. Stealth caps size at 12.", "6", "size")
-				local on = false
-				local orig = setmetatable({}, { __mode = "k" })
-				local function restore()
-					for r, o in pairs(orig) do
-						if r.Parent then pcall(function() r.Size, r.Transparency, r.CanCollide = o[1], o[2], o[3] end) end
-					end
-					orig = setmetatable({}, { __mode = "k" })
-				end
-				tg.MouseButton1Click:Connect(function()
-					click()
-					on = not on
-					paint(on)
-					if not on then restore() end
-				end)
-				task.spawn(function()
-					while alive() do
-						task.wait(0.35)
-						if on then
-							local s = num(box, 2, X.stealth and 12 or 40, 6)
-							for _, pl in ipairs(Players:GetPlayers()) do
-								if pl ~= player and not (pl.Team ~= nil and pl.Team == player.Team) then
-									local r = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-									if r then
-										if not orig[r] then orig[r] = { r.Size, r.Transparency, r.CanCollide } end
-										r.Size = Vector3.new(s, s, s)
-										r.Transparency = 0.8
-										r.CanCollide = false
-									end
-								end
-							end
-						end
-					end
-					restore()
-				end)
-			end
-
-			-- ===== Anti-void =====
-			do
-				local tg, _, paint = row("Anti-void", "If you fall toward the void, you are put back on your last safe ground instantly. Ignored while flying / being moved by other features.")
-				local on = false
-				local safe, lastSafeT, cool = nil, 0, 0
-				tg.MouseButton1Click:Connect(function() click() on = not on paint(on) if not on then safe = nil end end)
-				bind(RunService.Heartbeat, function()
-					if not on then return end
-					local c, h, r = myP()
-					if not (h and r) or h.Health <= 0 then return end
-					local now = os.clock()
-					local pos, vy = r.Position, r.AssemblyLinearVelocity.Y
-					local void = workspace.FallenPartsDestroyHeight
-					local busy = state.fly or (U.busyUntil or 0) > now or (U.invisOn and U.invisOn())
-					if h.FloorMaterial ~= Enum.Material.Air and pos.Y > void + 150 and now - lastSafeT > 0.3 and vy > -5 then
-						safe, lastSafeT = r.CFrame, now
-					end
-					if busy or not safe or now < cool then return end
-					local falling = pos.Y < void + 120 or (vy < -80 and not workspace:Raycast(pos, Vector3.new(0, -600, 0)))
-					if falling then
-						cool = now + (X.stealth and 3 or 1)
-						r.AssemblyLinearVelocity = Vector3.zero
-						r.AssemblyAngularVelocity = Vector3.zero
-						r.CFrame = safe + Vector3.new(0, 3, 0)
-						if U.note then U.note("Anti-void: returned to safe ground") end
-					end
-				end)
-			end
-
-			-- ===== Fake lag (throttle our position updates: others see us stuttering) =====
-			do
-				local tg, box, paint = row("Fake lag", "Your movement reaches other players in delayed bursts (they see you stutter / teleport). Needs NetworkClient support. Stealth caps lag at 600 ms.", "300", "ms")
-				local on = false
-				local ok = NS and pcall(function() return NS.SetOutgoingKBPSLimit end) and NS.SetOutgoingKBPSLimit ~= nil
-				local function limit(k) pcall(function() NS:SetOutgoingKBPSLimit(k) end) end
-				tg.MouseButton1Click:Connect(function()
-					click()
-					if not ok then say("Fake lag not supported by this executor / client") return end
-					on = not on
-					paint(on)
-					if not on then limit(100000) end
-				end)

@@ -1,3 +1,184 @@
+		ps[i] = { f = f, x = (i * 0.6180339) % 1, y = (i * 0.3819660 + 0.2) % 1, sp = 0.012 + (i % 4) * 0.006, ph = 1 + (i % 5) * 0.7, dr = (i % 2 == 0) and 0.004 or -0.004 }
+	end
+	C.addTicker(function(dt)
+		if layer.Parent == nil then
+			return false
+		end
+		if not layer.Visible or C.reduceMotion or C.anyOpen == false then
+			return true
+		end
+		for _, p in ipairs(ps) do
+			p.y = p.y - p.sp * dt
+			p.x = p.x + p.dr * dt
+			if p.y < -0.02 then
+				p.y, p.x = 1.02, (p.x * 7.13) % 1
+			end
+			if p.x < 0 then
+				p.x = p.x + 1
+			elseif p.x > 1 then
+				p.x = p.x - 1
+			end
+			p.f.Position = UDim2.fromScale(p.x, p.y)
+			p.f.BackgroundTransparency = 0.82 + 0.1 * (0.5 + 0.5 * math.sin(C.time * p.ph))
+		end
+		return true
+	end)
+	return layer
+end
+
+--- expanding touch/click ripple inside a button (button should have ClipsDescendants)
+function C.ripple(btn, x, y)
+	if C.reduceMotion then
+		return
+	end
+	local ap, as = btn.AbsolutePosition, btn.AbsoluteSize
+	local s = C.uiScale or 1
+	local d = math.min(math.max(as.X, as.Y) / s * 1.6, 180)
+	local r = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset((x - ap.X) / s, (y - ap.Y) / s),
+		Size = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = C.theme.text,
+		BackgroundTransparency = 0.82,
+		ZIndex = 5,
+		Parent = btn,
+	})
+	corner(r, d)
+	C.tween(r, { Size = UDim2.fromOffset(d, d), BackgroundTransparency = 1 }, 0.5)
+	task.delay(0.55, function()
+		pcall(function()
+			r:Destroy()
+		end)
+	end)
+end
+
+---------------------------------------------------------------- icons
+-- Lucide sprites (lucide-roblox, 48px cells), taken from the user's own RenVersal / BobHeadDown sources
+local SPRITES = {
+["skip-forward"]={16898613777,98,820},
+["skip-back"]={16898613777,147,771},
+["shuffle"]={16898613777,257,869},
+["repeat"]={16898613699,820,710},
+["repeat-1"]={16898613699,918,612},
+["list-plus"]={16898613509,661,967},
+["list-music"]={16898613509,771,857},
+["volume-2"]={16898613869,771,808},
+["volume-x"]={16898613869,710,869},
+["minimize-2"]={16898613613,967,0},
+["maximize-2"]={16898613613,820,514},
+["headphones"]={16898613509,306,869},
+["audio-lines"]={16898612629,355,967},
+["mic-vocal"]={16898613613,869,563},
+["message-circle"]={16898613613,563,820},
+["bot"]={16898612819,869,98},
+["gauge"]={16898613353,771,955},
+["timer"]={16898613869,918,0},
+["disc-3"]={16898613044,771,857},
+["music-2"]={16898613613,404,869},
+["ellipsis"]={16898613353,771,49},
+["book-open"]={16898612819,820,355},
+["x-circle"]={16898613869,771,955},
+["circle-help"]={16898613044,820,257},
+	["anchor"] = { 16898612629, 306, 869 },
+	["apple"] = { 16898612629, 563, 869 },
+	["arrow-left"] = { 16898612629, 98, 918 },
+	["arrow-right"] = { 16898612629, 453, 820 },
+	["battery"] = { 16898612629, 967, 857 },
+	["battery-charging"] = { 16898612629, 771, 955 },
+	["battery-full"] = { 16898612629, 967, 808 },
+	["battery-low"] = { 16898612629, 918, 857 },
+	["battery-medium"] = { 16898612629, 869, 906 },
+	["battery-warning"] = { 16898612629, 820, 955 },
+	["bird"] = { 16898612819, 869, 0 },
+	["bomb"] = { 16898612819, 257, 869 },
+	["building-2"] = { 16898612819, 967, 514 },
+	["check"] = { 16898612819, 710, 869 },
+	["cherry"] = { 16898612819, 612, 967 },
+	["chevron-down"] = { 16898612819, 196, 918 },
+	["chevron-right"] = { 16898612819, 869, 759 },
+	["chevron-up"] = { 16898612819, 710, 918 },
+	["circle-check"] = { 16898612819, 869, 955 },
+	["circle-dot"] = { 16898613044, 514, 771 },
+	["citrus"] = { 16898613044, 306, 820 },
+	["cloud-snow"] = { 16898613044, 98, 869 },
+	["coins"] = { 16898613044, 869, 612 },
+	["copy"] = { 16898613044, 918, 612 },
+	["crosshair"] = { 16898613044, 453, 869 },
+	["diamond"] = { 16898613044, 196, 918 },
+	["dot"] = { 16898613044, 918, 808 },
+	["droplet"] = { 16898613044, 820, 955 },
+	["eye"] = { 16898613353, 771, 563 },
+	["fast-forward"] = { 16898613353, 820, 49 },
+	["feather"] = { 16898613353, 771, 98 },
+	["flame"] = { 16898613353, 967, 306 },
+	["flower"] = { 16898613353, 820, 710 },
+	["flower-2"] = { 16898613353, 869, 661 },
+	["gamepad-2"] = { 16898613353, 710, 967 },
+	["gem"] = { 16898613353, 918, 857 },
+	["ghost"] = { 16898613353, 869, 906 },
+	["globe"] = { 16898613509, 771, 563 },
+	["grape"] = { 16898613509, 820, 49 },
+	["hammer"] = { 16898613509, 306, 820 },
+	["hand"] = { 16898613509, 563, 820 },
+	["heart"] = { 16898613509, 661, 771 },
+	["home"] = { 16898613509, 820, 147 },
+	["info"] = { 16898613509, 612, 869 },
+	["laptop"] = { 16898613509, 563, 967 },
+	["layout-grid"] = { 16898613509, 918, 404 },
+	["loader-circle"] = { 16898613509, 771, 906 },
+	["lock"] = { 16898613509, 918, 857 },
+	["lock-open"] = { 16898613509, 967, 808 },
+	["map-pin"] = { 16898613613, 820, 257 },
+	["minus"] = { 16898613613, 771, 196 },
+	["moon"] = { 16898613613, 306, 918 },
+	["mountain"] = { 16898613613, 869, 612 },
+	["move"] = { 16898613613, 453, 820 },
+	["music"] = { 16898613613, 967, 563 },
+	["orbit"] = { 16898613613, 967, 612 },
+	["package"] = { 16898613613, 918, 196 },
+	["palette"] = { 16898613613, 453, 918 },
+	["party-popper"] = { 16898613613, 918, 955 },
+	["pause"] = { 16898613699, 0, 771 },
+	["pin"] = { 16898613699, 918, 0 },
+	["play"] = { 16898613699, 918, 257 },
+	["plug-zap"] = { 16898613699, 771, 404 },
+	["plus"] = { 16898613699, 257, 918 },
+	["radiation"] = { 16898613699, 771, 453 },
+	["refresh-cw"] = { 16898613699, 404, 869 },
+	["rocket"] = { 16898613699, 918, 147 },
+	["satellite"] = { 16898613699, 147, 967 },
+	["save"] = { 16898613699, 918, 453 },
+	["scan-search"] = { 16898613699, 710, 918 },
+	["search"] = { 16898613699, 918, 857 },
+	["server"] = { 16898613777, 771, 0 },
+	["settings"] = { 16898613777, 771, 257 },
+	["shirt"] = { 16898613777, 98, 771 },
+	["shopping-bag"] = { 16898613777, 49, 820 },
+	["shopping-cart"] = { 16898613777, 869, 257 },
+	["skull"] = { 16898613777, 49, 869 },
+	["sliders-horizontal"] = { 16898613777, 820, 355 },
+	["sparkle"] = { 16898613777, 967, 0 },
+	["sparkles"] = { 16898613777, 918, 49 },
+	["square"] = { 16898613777, 869, 710 },
+	["square-check"] = { 16898613777, 563, 918 },
+	["star"] = { 16898613777, 967, 147 },
+	["star-off"] = { 16898613777, 612, 967 },
+	["sun"] = { 16898613777, 967, 453 },
+	["sword"] = { 16898613777, 710, 967 },
+	["thumbs-up"] = { 16898613869, 771, 355 },
+	["tornado"] = { 16898613869, 771, 147 },
+	["trash-2"] = { 16898613869, 257, 918 },
+	["triangle-alert"] = { 16898613869, 967, 0 },
+	["tv"] = { 16898613869, 98, 869 },
+	["users"] = { 16898613869, 967, 98 },
+	["wand-sparkles"] = { 16898613869, 453, 918 },
+	["waves"] = { 16898613869, 820, 808 },
+	["wind"] = { 16898613869, 820, 857 },
+	["x"] = { 16898613869, 869, 906 },
+	["zap"] = { 16898613869, 918, 906 },
+}
+C.SPRITES = SPRITES
+
 -- custom vector icons on a 24-unit grid. p=polyline, l=line, c=circle outline, d=dot, a=arc, s=square outline, R=filled rounded rect
 local V = {
 	infinity = { { "p", 20.6, 12.0, 20.38, 13.7, 19.79, 15.12, 18.93, 16.11, 17.96, 16.62, 16.98, 16.7, 16.05, 16.44, 15.21, 15.95, 14.46, 15.3, 13.78, 14.54, 13.15, 13.72, 12.57, 12.87, 12.0, 12.0, 11.43, 11.13, 10.85, 10.28, 10.22, 9.46, 9.54, 8.7, 8.79, 8.05, 7.95, 7.56, 7.02, 7.3, 6.04, 7.38, 5.07, 7.89, 4.21, 8.88, 3.62, 10.3, 3.4, 12.0, 3.62, 13.7, 4.21, 15.12, 5.07, 16.11, 6.04, 16.62, 7.02, 16.7, 7.95, 16.44, 8.79, 15.95, 9.54, 15.3, 10.22, 14.54, 10.85, 13.72, 11.43, 12.87, 12.0, 12.0, 12.57, 11.13, 13.15, 10.28, 13.78, 9.46, 14.46, 8.7, 15.21, 8.05, 16.05, 7.56, 16.98, 7.3, 17.96, 7.38, 18.93, 7.89, 19.79, 8.88, 20.38, 10.3, 20.6, 12.0 } },
@@ -9781,118 +9962,3 @@ local function runHub(Chiaro, X)
 			local gs = home:AddSection({ Title = "Game", Icon = "layout-grid" })
 			pcall(function() gs.titleLabel.Parent.Visible = false end)
 			local shot = gs:AddCustom(168)
-			local back = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(20, 22, 28), ScaleType = Enum.ScaleType.Crop, Image = "rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=420&h=420", Parent = shot })
-			Chiaro.corner(back, 12)
-			local pic = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Image = "rbxthumb://type=Asset&id=" .. game.PlaceId .. "&w=768&h=432", ZIndex = 2, Parent = shot })
-			Chiaro.corner(pic, 12)
-			local shade = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 3, Parent = shot })
-			Chiaro.corner(shade, 12)
-			new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.15, 1), Parent = shade })
-			local title = new("TextLabel", { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 22), BackgroundTransparency = 1, Text = "Loading game name...", Font = Enum.Font.GothamBlack, TextSize = 16,
-				TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.6, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4, Parent = shot })
-			task.spawn(function()
-				local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) end)
-				title.Text = ok and type(info) == "table" and info.Name or game.Name
-			end)
-		end
-		local sec = home:AddSection({ Title = "Your profile", Icon = "user" })
-		UI.meSec = sec
-		-- one card: the background picture sits behind the profile, the counters and the latency charts
-		local f = sec.frame
-		local inner = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 2, Parent = f })
-		for _, c in ipairs(f:GetChildren()) do
-			if c:IsA("UIListLayout") or c:IsA("UIPadding") then c.Parent = inner end
-		end
-		sec.titleLabel.Parent.Parent = inner
-		sec.body.Parent = inner
-		UI.meBg = f
-		local card = sec:AddCustom(42)
-		local hello = Chiaro.label(card, "", 17, "text", { Position = UDim2.fromOffset(2, 0), Size = UDim2.new(1, -4, 0, 22), Font = Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.AtEnd })
-		local sub = Chiaro.label(card, "", 12, "muted", { Position = UDim2.fromOffset(2, 24), Size = UDim2.new(1, -4, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
-		UI.hello, UI.helloSub = hello, sub
-		local h = tonumber(os.date("%H")) or 12
-		local part = (h < 5 and "Good night") or (h < 12 and "Good morning") or (h < 18 and "Good afternoon") or "Good evening"
-		hello.Text = string.format("%s, %s", part, lp.DisplayName)
-
-		sec.order = 3
-		local tierRow = sec:AddCustom(64)
-		UI.tierL = Chiaro.label(tierRow, "Free tier. Upgrade to Premium to access exclusive features.", 12, "text", { Size = UDim2.new(1, -4, 0, 32), TextWrapped = true })
-		local ask = new("TextButton", { Position = UDim2.fromOffset(0, 36), Size = UDim2.fromOffset(176, 26), BackgroundColor3 = Color3.fromRGB(247, 210, 130), Text = "What are the features?", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.fromRGB(38, 28, 8), Parent = tierRow })
-		Chiaro.corner(ask, 13)
-		local feats = sec:AddCustom(0)
-		feats.Size, feats.AutomaticSize, feats.Visible = UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y, false
-		Chiaro.list(feats, 4)
-		for i, x in ipairs({
-			{ "globe", "Online list", "See who is using RenVersal right now and which game they are in." },
-			{ "user", "Join any player", "Teleport into the server another user is in." },
-			{ "users", "Bring", "Pull another user into your server." },
-			{ "search", "Find Players", "Search for a player and locate their server." },
-			{ "sparkles", "Avatar", "Extra avatar tools: copy and change looks." },
-			{ "activity", "Stats", "Usage statistics for the script." },
-			{ "zap", "Troll", "Playful effects on other RenVersal users." },
-			{ "message-circle", "Global announce", "Send a message to every RenVersal user." },
-			{ "settings", "All Tools", "Every utility in the Tools page." },
-			{ "gem", "PAID USER badge", "One purchase. No subscription, no renewals." },
-		}) do
-			local row = new("Frame", { Size = UDim2.new(1, 0, 0, 40), LayoutOrder = i, Parent = feats })
-			Chiaro.corner(row, 9)
-			Chiaro.bind(row, "BackgroundColor3", "surface2")
-			Chiaro.icon(row, x[1], 16, "text", { Position = UDim2.fromOffset(10, 12) })
-			Chiaro.label(row, x[2], 12, "text", { Position = UDim2.fromOffset(34, 4), Size = UDim2.new(1, -40, 0, 16), Font = Enum.Font.GothamBold })
-			Chiaro.label(row, x[3], 11, "muted", { Position = UDim2.fromOffset(34, 21), Size = UDim2.new(1, -40, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
-		end
-		ask.MouseButton1Click:Connect(function()
-			feats.Visible = not feats.Visible
-			ask.Text = feats.Visible and "Hide the features" or "What are the features?"
-		end)
-		sec.order = 5
-
-		local tiles = sec:AddMetrics({
-			{ Name = "FPS", Icon = "pulse" },
-			{ Name = "Ping", Icon = "signal" },
-			{ Name = "Players", Icon = "users" },
-			{ Name = "Session", Icon = "clock" },
-		}, { Cols = 4, NarrowCols = 2 })
-		UI.tiles = tiles
-		if X and X.dashLive then X.dashLive(home, UI) end
-
-		local q = home:AddSection({ Title = "Quick actions", Icon = "zap", Half = true })
-		UI.qAim = q:AddToggle({ Name = "Aim assist", Description = "Mirror of the Aim tab switch" })
-		UI.qHud = q:AddToggle({ Name = "FPS / ping capsule", Description = "Small movable overlay" })
-		q:AddButtons({
-			{ Name = "Copy report", Icon = "copy", Callback = function()
-				copyNotify(UI.report(), "Performance report copied")
-			end },
-			{ Name = "Rejoin", Icon = "refresh-cw", Callback = function()
-				UI.rejoin()
-			end },
-		})
-		local tips = home:AddSection({ Title = "Tips", Icon = "info", Half = true })
-		UI.tips = tips:AddLabel("")
-		local pinSec = home:AddSection({ Title = "Pinned", Icon = "pin" })
-		local pinHold = pinSec:AddCustom(1)
-		pinHold.Size = UDim2.new(1, 0, 0, 0)
-		pinHold.AutomaticSize = Enum.AutomaticSize.Y
-		Chiaro.list(pinHold, 4)
-		function UI.rebuildPins()
-			for _, c in ipairs(pinHold:GetChildren()) do
-				if c:IsA("GuiObject") then
-					c:Destroy()
-				end
-			end
-			local ents = win:PinnedEntries()
-			if #ents == 0 then
-				Chiaro.label(pinHold, "Nothing pinned yet. Press Ctrl + K, then tap the pin icon on any result.", 12, "dim", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-				return
-			end
-			for i, e in ipairs(ents) do
-				local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = i, Text = "", BackgroundTransparency = 0, Parent = pinHold })
-				Chiaro.corner(row, 9)
-				Chiaro.bind(row, "BackgroundColor3", "surface2")
-				Chiaro.label(row, e.name, 13, "text", { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.5, -12, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-				Chiaro.label(row, e.sub or "", 11, "dim", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40, 0, 0), Size = UDim2.new(0.4, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd })
-				local un = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Text = "", Parent = row })
-				Chiaro.icon(un, "pin", 14, "text", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
-				row.MouseButton1Click:Connect(function()
-					win:_spotPick(e)
-				end)

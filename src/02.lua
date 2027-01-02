@@ -1,3 +1,22 @@
+		local dir = V3(math.cos(ang), math.sin(ang) * 0.7, (R() - 0.5) * 1.2).Unit
+		local cf = CFrame.lookAt(pos, pos + dir)
+		local core = fxPart(Enum.PartType.Block, V3(0.14, 0.4, 1), white, cf, 0)
+		local glow = fxPart(Enum.PartType.Block, V3(0.7, 1.6, 1), red, cf, 0.4)
+		local halo = fxPart(Enum.PartType.Block, V3(1.4, 3, 1), deep, cf, 0.75)
+		tween(core, 0.1, { Size = V3(0.14, 0.25, 34) })
+		tween(glow, 0.1, { Size = V3(0.7, 1, 34) })
+		tween(halo, 0.12, { Size = V3(1.4, 1.8, 34) })
+		task.delay(0.1, function()
+			for _, o in ipairs({ core, glow, halo }) do tween(o, 0.4, { Transparency = 1 }) end
+		end)
+		sfx(SND_SLASH, 0.5, 1.2 + i * 0.06)
+		flash(red, 0.2, 0.22)
+		punch(6, 0.16)
+		shake(1.6, 0.18)
+		burst(pos, { Color = ColorSequence.new(white, red), Speed = NumberRange.new(30, 65), Lifetime = NumberRange.new(0.3, 0.8) }, 18)
+		for _, p in ipairs(bodyParts(char)) do
+			p.CFrame = p.CFrame + V3((R() - 0.5) * 0.5, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5)
+		end
 		task.wait(0.1)
 	end
 	task.wait(0.12)
@@ -8827,45 +8846,3 @@ end)
 			if f then body = string.format("loadstring(readfile(%q))()", f) end
 		end
 		if not body then return nil end
-		return "if not game:IsLoaded() then game.Loaded:Wait() end if game.PlaceId == " .. tostring(tonumber(pid) or PLACE) .. " then " .. (auto and "getgenv().aucb20ce54=true " or "") .. body .. " end"
-	end
-	function U.autoLoader() return U.selfLoader(PLACE, true) end
-	function U.autoApply()
-		local ld = U.autoLoader()
-		-- clean up old autoexec files: the script must not run in all games (anti-cheat risk)
-		if delfile and isfile then
-			for _, p in ipairs(__rvT1_2.AUTO_PATHS) do pcall(function() if isfile(p) then delfile(p) end end) end
-		end
-		if not ld then return false, "nourl" end
-		if state.autoExec and queue_on_teleport then pcall(queue_on_teleport, ld) end
-		return true
-	end
-	-- prompt Yes/No di kanan atas
-	local promptGui
-	function U.prompt(title, text, onYes, onNo, secs)
-		secs = secs or 10
-		pcall(function()
-			if promptGui then promptGui:Destroy() end
-			local ok, parent = pcall(function() return gethui() end)
-			if not ok or typeof(parent) ~= "Instance" then parent = player:WaitForChild("PlayerGui") end
-			local g = Instance.new("ScreenGui")
-			g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder = ".pcb20ce", false, true, 1002
-			g.Parent = parent
-			promptGui = g
-			local f = Instance.new("Frame")
-			f.AnchorPoint, f.Position, f.Size = Vector2.new(1, 0), UDim2.new(1.5, 0, 0, 18), UDim2.fromOffset(300, 118)
-			f.BackgroundColor3, f.BorderSizePixel, f.ClipsDescendants = WHITE, 0, true
-			f.Parent = g
-			Instance.new("UICorner", f).CornerRadius = UDim.new(0, 14)
-			local st = Instance.new("UIStroke", f)
-			st.Color, st.Thickness, st.Transparency = WHITE, 1, 0.75
-			local gr = Instance.new("UIGradient", f)
-			gr.Rotation = 90
-			gr.Color = ColorSequence.new(C3(36, 36, 40), C3(9, 9, 11))
-			local function tl(txt, y, h, size, font, col)
-				local l = Instance.new("TextLabel")
-				l.BackgroundTransparency, l.Font, l.TextSize, l.TextColor3 = 1, font, size, col
-				l.Text, l.Position, l.Size = txt, UDim2.fromOffset(14, y), UDim2.new(1, -28, 0, h)
-				l.TextXAlignment, l.TextWrapped, l.TextYAlignment = Enum.TextXAlignment.Left, true, Enum.TextYAlignment.Top
-				l.Parent = f
-			end

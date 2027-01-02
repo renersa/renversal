@@ -1,475 +1,3 @@
-					local drag, moved, sp0, pos0, dInp = false, false, nil, nil, nil
-					f.InputBegan:Connect(function(input)
-						if isPress(input) then drag, moved, dInp = true, false, input sp0, pos0 = Vector2.new(input.Position.X, input.Position.Y), f.Position end
-					end)
-					bind(UserInputService.InputEnded, function(input)
-						if drag and isPress(input) and (input.UserInputType ~= Enum.UserInputType.Touch or input == dInp) then
-							drag = false
-							if moved then
-								local hh = hkOf(a.id)
-								hh.x, hh.y = f.Position.X.Offset, f.Position.Y.Offset
-								saveSoon()
-							else
-								click()
-								run(a)
-							end
-						end
-					end)
-					bind(UserInputService.InputChanged, function(input)
-						if drag and (input.UserInputType == Enum.UserInputType.MouseMovement or (input.UserInputType == Enum.UserInputType.Touch and input == dInp)) then
-							local d = Vector2.new(input.Position.X, input.Position.Y) - sp0
-							if d.Magnitude > 8 then moved = true end
-							if moved then f.Position = UDim2.fromOffset(pos0.X.Offset + d.X, pos0.Y.Offset + d.Y) end
-						end
-					end)
-					m = { f = f, dot = dot, st = st }
-					minis[a.id] = m
-				elseif not h.mini and m then
-					pcall(function() m.f:Destroy() end)
-					minis[a.id] = nil
-					m = nil
-				end
-				if m then
-					local on = a.get and a.get() or false
-					if a.get then
-						m.dot.BackgroundColor3 = on and ACCG or DIM
-						m.st.Transparency = on and 0 or 0.35
-					else
-						m.dot.BackgroundColor3 = TXT
-					end
-				end
-			end
-		end
-		syncs[#syncs + 1] = refreshMinis
-		U.ACTS, U.ACT_BY, U.hkOf, U.keyOf, U.refreshMinis = ACTS, ACT_BY, hkOf, keyOf, refreshMinis
-		task.spawn(function()
-			while alive() and gui and gui.Parent do
-				pcall(refreshMinis)
-				task.wait(0.4)
-			end
-		end)
-
-		-- ---------- halaman Settings > Hotkeys ----------
-		local kbWait
-		U.kbStart = function(id) kbWait = id syncAll() task.delay(8, function() if kbWait == id then kbWait = nil syncAll() end end) end
-		U.kbBusy = function() return kbWait ~= nil or (U.kbSwallow ~= nil and os.clock() - U.kbSwallow < 0.25) end
-		do
-			local p = subs["Hotkey"]
-			if p then
-				lab(p, "HOTKEYS & MINI UI (PC: press key / Mobile: mini UI)", 10, FONTK, DIM, nil, UDim2.new(1, 0, 0, 16)).LayoutOrder = 1
-				local hint = lab(p, "Click a hotkey button then press a keyboard key. Backspace = remove hotkey, Esc = cancel. 'Small UI' shows a tiny draggable button (tap = run / ON-OFF), so it works without a keyboard.", 10, Enum.Font.Gotham, DIM, nil, UDim2.new(1, 0, 0, 40))
-				hint.LayoutOrder = 2
-				hint.TextWrapped = true
-				hint.TextYAlignment = Enum.TextYAlignment.Top
-				for i, a in ipairs(ACTS) do
-					local f = mk("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = SURF, LayoutOrder = 10 + i }, p)
-					corner(f, 10)
-					lab(f, a.label, 12, FONTB, TXT, UDim2.fromOffset(10, 0), UDim2.new(0.38, 0, 1, 0))
-					local kb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(104, 26), BackgroundColor3 = SURF2, Text = "", Font = FONTK, TextSize = 11, TextColor3 = TXT, AutoButtonColor = false }, f)
-					corner(kb, 8)
-					local mb = mk("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -120, 0.5, 0), Size = UDim2.fromOffset(88, 26), BackgroundColor3 = SURF2, Text = "", Font = FONTB, TextSize = 10, TextColor3 = TXT, AutoButtonColor = false }, f)
-					corner(mb, 8)
-					local function show()
-						local w = (kbWait == a.id)
-						kb.Text = w and "Press a key..." or (keyShow(keyOf(a)) or "\u{2014}")
-						kb.BackgroundColor3 = w and C3(214, 150, 40) or SURF2
-						kb.TextColor3 = w and INK or TXT
-						local on = hkOf(a.id).mini == true
-						mb.Text = on and "Mini UI: ON" or "Mini UI: OFF"
-						mb.BackgroundColor3 = on and ACCG or SURF2
-						mb.TextColor3 = on and INK or DIM
-					end
-					syncs[#syncs + 1] = show
-					show()
-					kb.MouseButton1Click:Connect(function()
-						click()
-						kbWait = a.id
-						syncAll()
-						task.delay(8, function() if kbWait == a.id then kbWait = nil syncAll() end end)
-					end)
-					mb.MouseButton1Click:Connect(function()
-						click()
-						local h = hkOf(a.id)
-						h.mini = not h.mini
-						saveSoon()
-						syncAll()
-						refreshMinis()
-					end)
-				end
-				local cb = mk("TextButton", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = SURF, Text = "Command list (;help)", Font = FONTB, TextSize = 12, TextColor3 = TXT, AutoButtonColor = false, LayoutOrder = 100 }, p)
-				corner(cb, 10)
-				cb.MouseButton1Click:Connect(function() click() if U.openCmdList then U.openCmdList() end end)
-			end
-		end
-		bind(UserInputService.InputBegan, function(input)
-			if not kbWait or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-			local id, kc = kbWait, input.KeyCode
-			kbWait = nil
-			U.kbSwallow = os.clock()
-			if kc == Enum.KeyCode.Escape then
-				-- batal
-			elseif kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.Delete then
-				hkOf(id).key = "-"
-			elseif kc ~= Enum.KeyCode.Unknown then
-				hkOf(id).key = kc.Name
-			end
-			syncAll()
-			saveSoon()
-			for k in pairs(minis) do pcall(function() minis[k].f:Destroy() end) minis[k] = nil end
-			refreshMinis()
-			local a = ACT_BY[id]
-			U.quiet("Hotkey " .. (a and a.label or id) .. ": " .. tostring(keyShow(keyOf(a)) or "\u{2014}"))
-		end)
-		bind(UserInputService.InputBegan, function(input, processed)
-			if processed or kbWait or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-			if UserInputService:GetFocusedTextBox() then return end
-			if U.kbBusy and U.kbBusy() then return end
-			for _, a in ipairs(ACTS) do
-				local k = keyOf(a)
-				if k and input.KeyCode.Name == k then
-					run(a)
-					return
-				end
-			end
-		end)
-
-		-- ---------- command bar ----------
-		function U.openDex()
-			local ls = loadstring or (getgenv and getgenv().loadstring)
-			if not ls then U.note("Executor has no loadstring") return end
-			task.spawn(function()
-				local urls = {
-					"https://raw.githubusercontent.com/infyiff/backup/main/dex.lua",
-					"https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua",
-					"https://raw.githubusercontent.com/LorekeeperZinnia/Dex/master/main.lua",
-				}
-				for _, u in ipairs(urls) do
-					local ok, src = pcall(function() return __rvT1_1.get(u) end)
-					if ok and type(src) == "string" and #src > 200 then
-						local fn = ls(src)
-						if fn then
-							local okR = pcall(fn)
-							if okR then U.note("Dex opened") return end
-						end
-					end
-				end
-				U.note("Could not load Dex (blocked or offline)")
-			end)
-		end
-		local CMDS = {}
-		U.CMDS = CMDS
-		local function addCmd(name, usage, desc, fn, alias)
-			local c = { name = name, usage = usage, desc = desc, fn = fn }
-			CMDS[#CMDS + 1] = c
-			CMDS[name] = c
-			for _, al in ipairs(alias or {}) do CMDS[al] = c end
-		end
-		local function toggleCmd(label, get, set)
-			return function(args)
-				local want = onoff(args[1])
-				if want == nil then want = not get() end
-				set(want)
-				syncAll()
-				say2(label .. ": " .. (want and "ON" or "OFF"))
-			end
-		end
-		addCmd("help", ";help", "command list", function()
-			local names = {}
-			for _, c in ipairs(CMDS) do names[#names + 1] = c.name end
-			say2("Command: " .. table.concat(names, ", ") .. " (type ;name)")
-		end, { "cmds", "?" })
-		addCmd("fly", ";fly [on/off|speed]", "fly (number = speed)", function(args)
-			local n = tonumber(args[1])
-			if n then state.flySpeed = math.clamp(n, 1, 500) saveSoon() U.setFly(true) syncAll() say2("Fly: ON speed " .. state.flySpeed) return end
-			local want = onoff(args[1])
-			if want == nil then want = not state.fly end
-			U.setFly(want) syncAll() say2("Fly: " .. (want and "ON" or "OFF"))
-		end)
-		local function clickFlingCmd(kind, label)
-			return toggleCmd(label, function() return U.clickFlingState and U.clickFlingState(kind) end, function(v) if U.setClickFling then U.setClickFling(kind, v) end end)
-		end
-		addCmd("clicktofling", ";clicktofling [on/off]", "tap a player to fling them", clickFlingCmd("body", "Click to fling"), { "ctf" })
-		addCmd("clicktoflingtools", ";clicktoflingtools [on/off]", "tap a player to fling them with a tool or gear", clickFlingCmd("tool", "Click to fling (tools)"), { "ctft", "clicktoflingtool", "clicktoflinggears" })
-		addCmd("unclicktofling", ";unclicktofling", "turn off click to fling", function() if U.setClickFling then U.setClickFling("body", false) U.setClickFling("tool", false) end say2("Click to fling: OFF") end)
-		-- ===== 5.20 extras: invis v2, god, tool commands, tab opener =====
-		do
-			local function hostGui(name, order)
-				local g = Instance.new("ScreenGui")
-				g.Name, g.ResetOnSpawn, g.DisplayOrder = name, false, order
-				local parent
-				pcall(function() parent = gethui() end)
-				if typeof(parent) ~= "Instance" then parent = game:GetService("CoreGui") end
-				if not pcall(function() g.Parent = parent end) or not g.Parent then g.Parent = player:WaitForChild("PlayerGui") end
-				return g
-			end
-			local function humOf()
-				local ch = player.Character
-				return ch and ch:FindFirstChildOfClass("Humanoid"), ch
-			end
-
-			-- ---------- invisible v2: real body drops out of sight between physics and render ----------
-			local iv = { on = false, conns = {}, ghosts = {}, faded = {}, n = 0 }
-			local function ivFade(ch, on)
-				if on then
-					for _, d in ipairs(ch:GetDescendants()) do
-						if (d:IsA("BasePart") or d:IsA("Decal")) and d.Transparency == 0 then
-							iv.faded[d] = d.Transparency
-							d.Transparency = 0.5
-						end
-					end
-				else
-					for d, t in pairs(iv.faded) do pcall(function() d.Transparency = t end) end
-					iv.faded = {}
-				end
-			end
-			local function ivDropGhost(orig)
-				local g = iv.ghosts[orig]
-				if g then iv.ghosts[orig] = nil iv.n -= 1 pcall(function() g:Destroy() end) end
-			end
-			-- StreamingEnabled games unload the map around the hidden body: keep a local copy until it streams back
-			local function ivKeepMap()
-				if not workspace.StreamingEnabled then return end
-				local fold = Instance.new("Folder")
-				fold.Name = "rvKeepMap"
-				fold.Parent = workspace.CurrentCamera
-				iv.fold = fold
-				iv.conns[#iv.conns + 1] = workspace.DescendantRemoving:Connect(function(p)
-					if not iv.on or iv.n >= 1500 or iv.ghosts[p] or not p:IsA("BasePart") or not p.Anchored or p.Transparency >= 1 then return end
-					local home = iv.home
-					if not home or (p.Position - home).Magnitude > 350 + p.Size.Magnitude then return end
-					local ok, copy = pcall(function() local a = p.Archivable p.Archivable = true local c = p:Clone() p.Archivable = a return c end)
-					if not ok or not copy then return end
-					iv.ghosts[p] = copy
-					iv.n += 1
-					copy.Parent = fold
-				end)
-				iv.conns[#iv.conns + 1] = workspace.DescendantAdded:Connect(ivDropGhost)
-				task.spawn(function()
-					while iv.on and iv.fold == fold do
-						if iv.home then pcall(function() player:RequestStreamAroundAsync(iv.home) end) end
-						task.wait(1.5)
-					end
-				end)
-			end
-			local function ivStop()
-				iv.on = false
-				for _, c in ipairs(iv.conns) do pcall(function() c:Disconnect() end) end
-				iv.conns = {}
-				if iv.fold then pcall(function() iv.fold:Destroy() end) iv.fold = nil end
-				iv.ghosts, iv.n, iv.home = {}, 0, nil
-				local hum, ch = humOf()
-				if hum then hum.CameraOffset = Vector3.zero end
-				if ch then ivFade(ch, false) end
-			end
-			local function ivStart()
-				local hum, ch = humOf()
-				if not (hum and ch and ch:FindFirstChild("HumanoidRootPart")) then return false end
-				iv.on = true
-				ivFade(ch, true)
-				ivKeepMap()
-				local busy = false
-				iv.conns[#iv.conns + 1] = RunService.Heartbeat:Connect(function()
-					if busy or not iv.on then return end
-					local h, c = humOf()
-					local root = c and c:FindFirstChild("HumanoidRootPart")
-					if not (h and root) or h.Health <= 0 then return end
-					busy = true
-					local real = root.CFrame
-					local off = h.CameraOffset
-					iv.home = real.Position
-					local hidden = real * CFrame.new(0, -200000, 0)
-					root.CFrame = hidden
-					h.CameraOffset = hidden:ToObjectSpace(CFrame.new(real.Position)).Position
-					RunService.RenderStepped:Wait()
-					if root.Parent then root.CFrame = real end
-					h.CameraOffset = off
-					busy = false
-				end)
-				return true
-			end
-			local invBtn
-			local function ivPaint()
-				if not invBtn then return end
-				invBtn.Text = iv.on and "INVIS ON" or "INVIS OFF"
-				invBtn.BackgroundColor3 = iv.on and Color3.fromRGB(242, 242, 245) or Color3.fromRGB(16, 16, 19)
-				invBtn.TextColor3 = iv.on and Color3.fromRGB(10, 10, 12) or Color3.fromRGB(242, 242, 245)
-			end
-			function U.invis2State() return iv.on end
-			function U.invis2(on)
-				if on and not iv.on then
-					if not ivStart() then say2("Invis v2: character is not ready") return false end
-				elseif not on and iv.on then
-					ivStop()
-				end
-				ivPaint()
-				return true
-			end
-			function U.invis2Button(show)
-				if not show then
-					if invBtn then invBtn.Parent:Destroy() invBtn = nil end
-					return
-				end
-				if invBtn then return end
-				local g = hostGui("RVInvis", 58)
-				local b = Instance.new("TextButton")
-				b.AnchorPoint, b.Position, b.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(104, 32)
-				b.Font, b.TextSize, b.AutoButtonColor, b.BorderSizePixel = Enum.Font.GothamBold, 12, false, 0
-				b.Parent = g
-				Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
-				local s = Instance.new("UIStroke")
-				s.Color, s.Transparency, s.ApplyStrokeMode = Color3.fromRGB(255, 255, 255), 0.6, Enum.ApplyStrokeMode.Border
-				s.Parent = b
-				local drag, from, start, moved
-				b.InputBegan:Connect(function(i)
-					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag, from, start, moved = i, i.Position, b.Position, false end
-				end)
-				b.InputEnded:Connect(function(i) if i == drag then drag = nil end end)
-				bind(UserInputService.InputChanged, function(i)
-					if not drag or not (i == drag or i.UserInputType == Enum.UserInputType.MouseMovement) then return end
-					local d = i.Position - from
-					if math.abs(d.X) + math.abs(d.Y) > 10 then moved = true end
-					if moved then b.Position = UDim2.new(start.X.Scale, start.X.Offset + d.X, start.Y.Scale, start.Y.Offset + d.Y) end
-				end)
-				b.MouseButton1Click:Connect(function()
-					if moved then moved = false return end
-					U.invis2(not iv.on)
-				end)
-				invBtn = b
-				ivPaint()
-			end
-			bind(player.CharacterAdded, function()
-				if iv.on then ivStop() ivPaint() say2("Invis v2 turned off (respawned)") end
-			end)
-
-			-- ---------- god: the server counts you dead once, so it cannot kill you again ----------
-			local god = { on = false }
-			local function keepAlive(hum)
-				if god.conn then god.conn:Disconnect() end
-				god.conn = RunService.Heartbeat:Connect(function()
-					if not god.on or not hum.Parent then return end
-					pcall(function()
-						hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
-						if hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
-						if hum:GetState() == Enum.HumanoidStateType.Dead then hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
-					end)
-				end)
-			end
-			function U.godState() return god.on end
-			function U.god(on)
-				local hum, ch = humOf()
-				if not on then
-					if not god.on then return end
-					god.on = false
-					if god.conn then god.conn:Disconnect() god.conn = nil end
-					if type(replicatesignal) == "function" and god.perm then pcall(replicatesignal, player.Kill) end
-					if hum then pcall(function() hum.BreakJointsOnDeath = true hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) hum.Health = 0 hum:ChangeState(Enum.HumanoidStateType.Dead) end) end
-					say2("God: OFF")
-					return
-				end
-				if god.on then return end
-				if not hum then say2("God: character is not ready") return end
-				god.on, god.perm = true, false
-				pcall(function() hum.BreakJointsOnDeath = false hum.RequiresNeck = false end)
-				task.spawn(function()
-					if type(replicatesignal) == "function" then
-						local ok = pcall(replicatesignal, player.ConnectDiedSignalBackend)
-						if ok then
-							local wait = (Players.RespawnTime or 5) + 0.2
-							say2("God: wait " .. math.ceil(wait) .. "s, do not reset")
-							task.wait(wait)
-							if not god.on or player.Character ~= ch then return end
-							pcall(function()
-								hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
-								hum:ChangeState(Enum.HumanoidStateType.Dead)
-								hum.Health = 0
-							end)
-							task.wait(0.25)
-							god.perm = true
-							pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) hum.Health = hum.MaxHealth hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
-						end
-					end
-					if not god.on then return end
-					keepAlive(hum)
-					say2(god.perm and "God: ON (server death used up)" or "God: ON (local only, your executor has no replicatesignal)")
-				end)
-			end
-			bind(player.CharacterAdded, function()
-				if god.on then
-					god.on = false
-					if god.conn then god.conn:Disconnect() god.conn = nil end
-					say2("God turned off (respawned)")
-				end
-			end)
-
-			-- ---------- tool helpers ----------
-			local boxes = { on = false, list = {} }
-			local function boxClear()
-				for _, b in pairs(boxes.list) do pcall(function() b:Destroy() end) end
-				boxes.list = {}
-				if boxes.gui then boxes.gui:Destroy() boxes.gui = nil end
-			end
-			function U.toolBoxes(on)
-				boxes.on = on and true or false
-				boxes.run = (boxes.run or 0) + 1
-				boxClear()
-				if not boxes.on then return end
-				boxes.gui = hostGui("RVToolBoxes", 5)
-				local my = boxes.run
-				task.spawn(function()
-					while boxes.on and boxes.run == my and alive() do
-						for _, p in ipairs(Players:GetPlayers()) do
-							local tool = p ~= player and p.Character and p.Character:FindFirstChildWhichIsA("Tool")
-							local handle = tool and tool:FindFirstChild("Handle")
-							local b = boxes.list[p]
-							if handle then
-								if not b then
-									b = Instance.new("SelectionBox")
-									b.Color3, b.SurfaceColor3 = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)
-									b.LineThickness, b.SurfaceTransparency = 0.05, 0.8
-									b.Parent = boxes.gui
-									boxes.list[p] = b
-								end
-								b.Adornee = handle
-							elseif b then
-								b:Destroy()
-								boxes.list[p] = nil
-							end
-						end
-						for p, b in pairs(boxes.list) do
-							if not p.Parent then b:Destroy() boxes.list[p] = nil end
-						end
-						task.wait(0.25)
-					end
-				end)
-			end
-			local grab = { on = false }
-			local function take(o)
-				local hum = humOf()
-				if hum and o:IsA("BackpackItem") and o:FindFirstChild("Handle") then pcall(function() hum:EquipTool(o) end) end
-			end
-			function U.grabTools(on)
-				grab.on = on and true or false
-				if grab.conn then grab.conn:Disconnect() grab.conn = nil end
-				if not grab.on then return end
-				for _, o in ipairs(workspace:GetChildren()) do take(o) end
-				grab.conn = workspace.ChildAdded:Connect(function(o) task.wait() take(o) end)
-			end
-			local auto = { drop = false, swing = false }
-			local function autoLoop(kind, gap, act)
-				auto[kind .. "Run"] = (auto[kind .. "Run"] or 0) + 1
-				local my = auto[kind .. "Run"]
-				if not auto[kind] then return end
-				task.spawn(function()
-					while auto[kind] and auto[kind .. "Run"] == my and alive() do
-						local _, ch = humOf()
-						local tool = ch and ch:FindFirstChildWhichIsA("Tool")
-						if tool then pcall(act, tool) end
-						task.wait(gap)
-					end
-				end)
-			end
-			local notifOn = false
-			local function watchDeath(p, ch)
 				local hum = ch:WaitForChild("Humanoid", 5)
 				if not hum then return end
 				hum.Died:Connect(function()
@@ -546,6 +74,351 @@
 				if tool and U.showTool then U.showTool(tool) return end
 				say2("Tab not found: " .. table.concat(a, " "))
 			end, { "tab" })
+		end
+		-- ===== 5.21: tool drop, restored commands, on-screen command buttons =====
+		do
+			local function backpack() return player:FindFirstChildOfClass("Backpack") end
+			local function toolsOwned()
+				local out, ch, bp = {}, player.Character, backpack()
+				for _, box in ipairs({ ch or false, bp or false }) do
+					if box then
+						for _, t in ipairs(box:GetChildren()) do
+							if t:IsA("Tool") then out[#out + 1] = t end
+						end
+					end
+				end
+				return out
+			end
+			-- same route Infinite Yield takes: into the character, then into the world, no clicking needed
+			local function dropList(list)
+				local ch = player.Character
+				if not ch or #list == 0 then return 0 end
+				if U.grabTools then U.grabTools(false) end
+				for _, t in ipairs(list) do
+					if t.Parent ~= ch then pcall(function() t.Parent = ch end) end
+				end
+				task.wait(0.15)
+				local n = 0
+				for _, t in ipairs(list) do
+					if pcall(function() t.Parent = workspace end) then n += 1 end
+				end
+				return n
+			end
+			addCmd("droptools", ";droptools [name]", "drop one tool, no need to hold it", function(a)
+				local q, list = table.concat(a, " "):lower(), toolsOwned()
+				local pick = list[1]
+				if q ~= "" then
+					pick = nil
+					for _, t in ipairs(list) do
+						if t.Name:lower():find(q, 1, true) then pick = t break end
+					end
+				end
+				if not pick then return say2("No tool to drop") end
+				local name = pick.Name
+				task.spawn(function()
+					say2(dropList({ pick }) == 1 and ("Dropped " .. name) or ("Could not drop " .. name))
+				end)
+			end, { "dt", "droptool" })
+			addCmd("dropalltools", ";dropalltools", "drop every tool you have", function()
+				local list = toolsOwned()
+				if #list == 0 then return say2("No tool to drop") end
+				task.spawn(function() say2("Dropped " .. dropList(list) .. " tool(s)") end)
+			end, { "dat", "dropall" })
+
+			-- louder voices for YOUR ears only (playback volume of other players' microphones)
+			local boosted = {}
+			addCmd("vcbooster", ";vcbooster <name|all> [1-3]", "make players' voice louder for you", function(a)
+				local gain = tonumber(a[#a])
+				local words = table.clone(a)
+				if gain then table.remove(words) end
+				local q = table.concat(words, " ")
+				if q == "" then return say2("Usage: ;vcbooster name or all") end
+				gain = math.clamp(gain or 3, 0.1, 3)
+				local list = (q:lower() == "all" or q:lower() == "others") and Players:GetPlayers() or (U.matchPlayers and U.matchPlayers(q)) or {}
+				local n = 0
+				for _, p in ipairs(list) do
+					local mic = p ~= player and p:FindFirstChildOfClass("AudioDeviceInput")
+					if mic then
+						pcall(function()
+							boosted[mic] = boosted[mic] or mic.Volume
+							mic.Volume = gain
+							n += 1
+						end)
+					end
+				end
+				say2(n > 0 and ("Voice boost " .. gain .. "x on " .. n .. " player(s)") or "No voice input found (needs voice chat in this game)")
+			end, { "vcboost", "boostvc" })
+			addCmd("unvcbooster", ";unvcbooster", "put voice volume back", function()
+				for mic, vol in pairs(boosted) do pcall(function() mic.Volume = vol end) end
+				boosted = {}
+				say2("Voice boost: OFF")
+			end, { "unvcboost", "unboostvc" })
+
+			addCmd("findfriendgroups", ";findfriendgroups", "find friends playing together here", function()
+				task.spawn(function()
+					local list = Players:GetPlayers()
+					say2("Checking friends between " .. #list .. " players...")
+					local root = {}
+					local function find(i) while root[i] ~= i do i = root[i] end return i end
+					for i = 1, #list do root[i] = i end
+					local failed = 0
+					for i = 1, #list do
+						for j = i + 1, #list do
+							if find(i) ~= find(j) then
+								local ok, yes = pcall(function() return list[i]:IsFriendsWithAsync(list[j].UserId) end)
+								if not ok then failed += 1 elseif yes then root[find(j)] = find(i) end
+							end
+						end
+					end
+					local groups = {}
+					for i, p in ipairs(list) do
+						local r = find(i)
+						groups[r] = groups[r] or {}
+						table.insert(groups[r], p.DisplayName)
+					end
+					local n = 0
+					for _, g in pairs(groups) do
+						if #g > 1 then n += 1 say2("Group " .. n .. ": " .. table.concat(g, ", ")) end
+					end
+					if n == 0 then say2("No friend groups found") end
+					if failed > 0 then say2(failed .. " checks failed (rate limit), try again later") end
+				end)
+			end)
+
+			addCmd("char", ";char <username>", "wear any player's avatar (only you see it)", function(a)
+				local q = table.concat(a, " ")
+				if q == "" then return say2("Usage: ;char builderman") end
+				task.spawn(function()
+					local found = U.matchPlayers and U.matchPlayers(q)[1]
+					local id, name
+					if found then id, name = found.UserId, found.Name else id, name = __rvT1_1.findUser(Players, q) end
+					if not id then return say2(tostring(name)) end
+					local fn = U.ccatCopyAvatar or U.avatarApply
+					if not fn then return say2("Avatar tools are still loading") end
+					local ran, ok, why = pcall(fn, id, name)
+					say2((ran and ok) and ("Wearing @" .. name) or tostring(ran and why or ok))
+				end)
+			end, { "copyavatar" })
+			addCmd("unchar", ";unchar", "back to your own avatar", function()
+				if U.ccat and U.ccat.on and U.ccat.on.copy then U.ccatUnequip("copy") elseif U.avatarRestore then U.avatarRestore() end
+				say2("Own avatar restored")
+			end, { "uncopyavatar" })
+
+			local function serverList(order)
+				local out, cursor = {}, ""
+				for _ = 1, 3 do
+					local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=" .. order .. "&excludeFullGames=true&limit=100" .. cursor
+					local ok, data = pcall(function() return game:GetService("HttpService"):JSONDecode(game:HttpGet(url)) end)
+					if not ok or type(data) ~= "table" or type(data.data) ~= "table" then break end
+					for _, sv in ipairs(data.data) do
+						if sv.id ~= game.JobId and sv.playing and sv.maxPlayers and sv.playing < sv.maxPlayers then out[#out + 1] = sv end
+					end
+					if type(data.nextPageCursor) ~= "string" then break end
+					cursor = "&cursor=" .. data.nextPageCursor
+				end
+				return out
+			end
+			local function hopTo(mode)
+				say2("Searching servers...")
+				task.spawn(function()
+					local list = serverList(mode == "lowest" and "Asc" or "Desc")
+					if #list == 0 then return say2("No other server found") end
+					table.sort(list, function(x, y) if mode == "lowest" then return x.playing < y.playing end return x.playing > y.playing end)
+					local sv = mode == "random" and list[math.random(#list)] or list[1]
+					say2("Joining server with " .. sv.playing .. "/" .. sv.maxPlayers)
+					local ok, err = pcall(function() game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, sv.id, player) end)
+					if not ok then say2("Teleport failed: " .. tostring(err):sub(1, 60)) end
+				end)
+			end
+			addCmd("serverhop", ";serverhop", "join a random other server", function() hopTo("random") end, { "shop", "sh" })
+			addCmd("shmost", ";shmost", "join the fullest server with space", function() hopTo("most") end)
+			addCmd("shlowest", ";shlowest", "join the emptiest server", function() hopTo("lowest") end)
+
+			addCmd("reanim", ";reanim", "open the R6 Reanim panel", function()
+				say2("Loading R6 Reanim...")
+				task.spawn(function()
+					local ok, err = pcall(function() loadstring(__rvT1_1.get("https://raw.githubusercontent.com/renersa/ad/main/rv_reanim.lua"))() end)
+					if not ok then say2("Reanim failed: " .. tostring(err):sub(1, 60)) end
+				end)
+			end)
+
+			-- ---------- any command as a small draggable button ----------
+			local holder, built = nil, {}
+			local WHITE_, BLACK_ = Color3.fromRGB(242, 242, 245), Color3.fromRGB(14, 14, 17)
+			local function find(name) return CMDS[name] or (U.cmdResolve and U.cmdResolve(name)) end
+			local function wantsPlayer(c)
+				if c.name == "preset" or c.name == "savepreset" or c.name == "fflag" or c.name == "alias" then return false end
+				local u = tostring(c.usage)
+				return u:find("<p>", 1, true) ~= nil or u:find("<name", 1, true) ~= nil or u:find("<player", 1, true) ~= nil or u:find("<user", 1, true) ~= nil
+			end
+			local function store()
+				if type(state.cmdButtons) ~= "table" then state.cmdButtons = {} end
+				return state.cmdButtons
+			end
+			local function gui()
+				if not holder or not holder.Parent then
+					holder = Instance.new("ScreenGui")
+					holder.Name, holder.ResetOnSpawn, holder.DisplayOrder = "RVButtons", false, 57
+					local parent
+					pcall(function() parent = gethui() end)
+					if typeof(parent) ~= "Instance" then parent = game:GetService("CoreGui") end
+					if not pcall(function() holder.Parent = parent end) or not holder.Parent then holder.Parent = player:WaitForChild("PlayerGui") end
+				end
+				return holder
+			end
+			local function make(cls, props, parent)
+				local o = Instance.new(cls)
+				for k, v in pairs(props) do o[k] = v end
+				o.Parent = parent
+				return o
+			end
+			local function round(o, r) make("UICorner", { CornerRadius = UDim.new(0, r) }, o) end
+			local picker
+			local function closePicker() if picker then picker:Destroy() picker = nil end end
+			local function ask(c, done)
+				closePicker()
+				local box = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(250, 260), BackgroundColor3 = BLACK_, BorderSizePixel = 0, Active = true }, gui())
+				picker = box
+				round(box, 14)
+				make("UIStroke", { Color = WHITE_, Transparency = 0.7 }, box)
+				make("TextLabel", { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -52, 0, 26), BackgroundTransparency = 1, Text = c.name, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = WHITE_, TextXAlignment = Enum.TextXAlignment.Left }, box)
+				local x = make("TextButton", { Position = UDim2.new(1, -34, 0, 7), Size = UDim2.fromOffset(26, 24), BackgroundColor3 = Color3.fromRGB(38, 38, 44), Text = "X", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = WHITE_ }, box)
+				round(x, 8)
+				x.MouseButton1Click:Connect(closePicker)
+				local isPl = wantsPlayer(c)
+				local input = make("TextBox", { Position = UDim2.fromOffset(10, 38), Size = UDim2.new(1, -20, 0, 30), BackgroundColor3 = Color3.fromRGB(30, 30, 35), Text = "", PlaceholderText = isPl and "Type a name" or "Type a value, then Enter", Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = WHITE_, ClearTextOnFocus = false }, box)
+				round(input, 8)
+				local function pick(v) closePicker() done(v) end
+				input.FocusLost:Connect(function(enter) if enter and input.Text ~= "" then pick(input.Text) end end)
+				if not isPl then box.Size = UDim2.fromOffset(250, 78) return end
+				local sc = make("ScrollingFrame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, box)
+				make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, sc)
+				local function fill()
+					for _, r in ipairs(sc:GetChildren()) do if r:IsA("TextButton") then r:Destroy() end end
+					local list = U.matchPlayers and U.matchPlayers(input.Text) or {}
+					for i, p in ipairs(list) do
+						local row = make("TextButton", { LayoutOrder = i, Size = UDim2.new(1, -4, 0, 34), BackgroundColor3 = Color3.fromRGB(30, 30, 35), Text = "" }, sc)
+						round(row, 8)
+						local pic = make("ImageLabel", { Position = UDim2.fromOffset(4, 3), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=48&h=48" }, row)
+						round(pic, 14)
+						make("TextLabel", { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -44, 1, 0), BackgroundTransparency = 1, Text = p.DisplayName .. "  @" .. p.Name, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = WHITE_, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+						row.MouseButton1Click:Connect(function() pick(p.Name) end)
+					end
+				end
+				input:GetPropertyChangedSignal("Text"):Connect(fill)
+				fill()
+			end
+			local function remove(entry)
+				local list = store()
+				local i = table.find(list, entry)
+				if i then table.remove(list, i) end
+				if built[entry] then built[entry]:Destroy() built[entry] = nil end
+				saveSoon()
+			end
+			local function build(entry)
+				if built[entry] then return end
+				local name, args = tostring(entry.line):match("^(%S+)%s*(.-)%s*$")
+				if not name then return end
+				local b = make("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(tonumber(entry.x) or 0.5, tonumber(entry.y) or 0.2), Size = UDim2.fromOffset(math.clamp(#entry.line * 8 + 34, 82, 190), 34), AutoButtonColor = false, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd }, gui())
+				built[entry] = b
+				round(b, 17)
+				make("UIStroke", { Color = WHITE_, Transparency = 0.65, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+				local x = make("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0, 2), Size = UDim2.fromOffset(17, 17), BackgroundColor3 = Color3.fromRGB(60, 60, 68), BorderSizePixel = 0, Text = "x", Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = WHITE_ }, b)
+				round(x, 9)
+				x.MouseButton1Click:Connect(function() remove(entry) end)
+				local active -- set while a command that has an "un" partner is running
+				local function paint()
+					b.Text = active and (name .. " " .. active):gsub("%s+$", "") or entry.line
+					b.BackgroundColor3 = active and WHITE_ or BLACK_
+					b.TextColor3 = active and BLACK_ or WHITE_
+				end
+				paint()
+				local function run(c, value)
+					local line = value and (c.name .. " " .. value) or entry.line
+					U.runCmd(line)
+					if CMDS["un" .. c.name] and not tostring(c.usage):find("[on/off", 1, true) then
+						active = value or args
+						paint()
+					end
+				end
+				local drag, from, start, moved
+				b.InputBegan:Connect(function(i)
+					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag, from, start, moved = i, i.Position, b.Position, false end
+				end)
+				b.InputEnded:Connect(function(i)
+					if i ~= drag then return end
+					drag = nil
+					local size = gui().AbsoluteSize
+					if moved and size and size.X > 0 and size.Y > 0 then
+						entry.x = math.clamp(b.Position.X.Scale + b.Position.X.Offset / size.X, 0.03, 0.97)
+						entry.y = math.clamp(b.Position.Y.Scale + b.Position.Y.Offset / size.Y, 0.03, 0.97)
+						saveSoon()
+					end
+				end)
+				bind(UserInputService.InputChanged, function(i)
+					if not drag or not (i == drag or i.UserInputType == Enum.UserInputType.MouseMovement) then return end
+					local d = i.Position - from
+					if math.abs(d.X) + math.abs(d.Y) > 10 then moved = true end
+					if moved then b.Position = UDim2.new(start.X.Scale, start.X.Offset + d.X, start.Y.Scale, start.Y.Offset + d.Y) end
+				end)
+				b.MouseButton1Click:Connect(function()
+					if moved then moved = false return end
+					local c = find(name)
+					if not c then return say2("Command is still loading: " .. name) end
+					if active then
+						active = nil
+						paint()
+						U.runCmd("un" .. c.name)
+					elseif args == "" and tostring(c.usage):find("<", 1, true) then
+						ask(c, function(v) run(c, v) end)
+					else
+						run(c)
+					end
+				end)
+			end
+			function U.addCmdButton(line)
+				local words = {}
+				for w in tostring(line or ""):gsub("^%s*;?", ""):gmatch("%S+") do words[#words + 1] = w end
+				if not words[1] then say2("Type a command first") return false end
+				local c = find(words[1]:lower())
+				if not c then say2("Unknown command: " .. words[1]) return false end
+				words[1] = c.name
+				local text = table.concat(words, " ")
+				for _, e in ipairs(store()) do
+					if e.line == text then build(e) say2("Button already on screen") return true end
+				end
+				local n = #store()
+				local e = { line = text, x = 0.3 + (n % 4) * 0.13, y = 0.16 + (math.floor(n / 4) % 5) * 0.1 }
+				table.insert(store(), e)
+				build(e)
+				saveSoon()
+				say2("Button added: " .. text)
+				return true
+			end
+			addCmd("button", ";button <command> [name]", "put any command on screen as a button", function(a)
+				U.addCmdButton(table.concat(a, " "))
+			end, { "btn", "minibutton" })
+			addCmd("unbutton", ";unbutton <command|all>", "remove on-screen buttons", function(a)
+				local q = table.concat(a, " "):lower()
+				if q == "" then return say2("Usage: ;unbutton spectate, or ;unbutton all") end
+				local list, n = table.clone(store()), 0
+				for _, e in ipairs(list) do
+					if q == "all" or e.line:lower() == q or e.line:lower():match("^(%S+)") == q then remove(e) n += 1 end
+				end
+				say2("Removed " .. n .. " button(s)")
+			end, { "unbtn" })
+			task.spawn(function()
+				task.wait(5)
+				for _ = 1, 60 do
+					local waiting = false
+					for _, e in ipairs(store()) do
+						local name = tostring(e.line):match("^(%S+)")
+						if name and find(name) then build(e) else waiting = true end
+					end
+					if not waiting then break end
+					task.wait(2)
+				end
+			end)
 		end
 		addCmd("dex", ";dex", "open Dex explorer", function() U.openDex() say2("Opening Dex...") end)
 		addCmd("flymode", ";flymode [name|number]", "fly mode (Classic, Smooth, CFrame, Superman, Hover, Glide, Rocket, Ghost)", function(args)
@@ -889,7 +762,7 @@
 
 			-- these only opened panels that are not part of RenVersal, so they are left out
 			U.deadCmds = {}
-			for w in ("vcbooster findfriendgroups reanim vcbypasser vcb vcb2 char copyavatar player miniplayer mp shmost shlowest facebang facebang2 bang bang2 unfacebang unbang zip superfly sfly sflymode unsuperfly usfly nosuperfly stationarywalk swalk statwalk fakelag lag unfakelag ulag nolag reanim rewind unrewind urw asseat as unasseat uas asseat2 as2 unasseat2 uas2 timestop ts untimestop radar minimap unradar nominimap raknet rkd unraknet urk nord infbaseplate ibp ugc automate autoif animbundle ab anims unaimbot unaim noaim uninvisible uinv uninv invisible inv newchat clearchat chats chathistory"):gmatch("%S+") do
+			for w in ("vcbypasser vcb vcb2 facebang facebang2 bang bang2 unfacebang unbang zip superfly sfly sflymode unsuperfly usfly nosuperfly stationarywalk swalk statwalk fakelag lag unfakelag ulag nolag rewind unrewind urw asseat as unasseat uas asseat2 as2 unasseat2 uas2 timestop ts untimestop radar minimap unradar nominimap raknet rkd unraknet urk nord infbaseplate ibp ugc automate autoif animbundle ab anims unaimbot unaim noaim uninvisible uinv uninv invisible inv newchat clearchat chats chathistory"):gmatch("%S+") do
 				U.deadCmds[w] = true
 			end
 		end
@@ -11709,4 +11582,77 @@ return function(env)
       _G._shHop("most")
     else
       _nvL.notify("Serverhop", "Panel not ready yet ,  try again in a moment")
+    end
+  end)
+  reg("shlowest", "Serverhop to server with FEWEST players", "", function()
+    if type(_G._shHop) == "function" then
+      _G._shHop("lowest")
+    else
+      _nvL.notify("Serverhop", "Panel not ready yet ,  try again in a moment")
+    end
+  end)
+  do
+    local fg = { running = false }
+    function fg.panel()
+      if fg.pnl and fg.pnl.Parent then
+        return fg.pnl
+      end
+      local Pk = _cs.nvPop
+      local W, H = 320, 380
+      local pnl = makeFloatingPanel(W, H, 0.5, 0.45)
+      pnl.Name = "FriendGroupsPanel"
+      local bar = makePanelTitleBar(pnl, "FRIEND GROUPS", function()
+        pnl.Visible = false
+      end)
+      if _cs and _cs.makePanelDraggable then
+        _cs.makePanelDraggable(pnl, bar)
+      end
+      local head = Pk.group(pnl, 18, 50, W - 36, 52)
+      Pk.tile(head, "people", 11, 11, Pk.TINT.gray)
+      fg.title = Pk.text(
+        head,
+        "Looking for friends",
+        Enum.Font.GothamBold,
+        13,
+        C.TEXT,
+        52,
+        9,
+        W - 36 - 64,
+        16
+      )
+      fg.status =
+        Pk.text(head, "Starting", Enum.Font.GothamMedium, 11, Pk.SUBTLE, 52, 27, W - 36 - 64, 14)
+      local list = createInstance(
+        "ScrollingFrame",
+        {
+          Parent = pnl,
+          Name = "Groups",
+          BackgroundTransparency = 1,
+          BorderSizePixel = 0,
+          ZIndex = 152,
+          Position = UDim2.fromOffset(18, 112),
+          Size = UDim2.new(1, -36, 1, -126),
+          ScrollBarThickness = 0,
+          CanvasSize = UDim2.new(),
+        }
+      )
+      pcall(function()
+        list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+      end)
+      local layout = createInstance(
+        "UIListLayout",
+        { Parent = list, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }
+      )
+      fg.pnl, fg.list, fg.W = pnl, list, W
+      pcall(function()
+        _nvL.applyThemeTo(pnl)
+      end)
+      return pnl
+    end
+    function fg.clear()
+      for _, c in fg.list:GetChildren() do
+        if c:IsA("GuiObject") then
+          c:Destroy()
+        end
+      end
     end
